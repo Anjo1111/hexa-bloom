@@ -1,0 +1,3484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0D203D">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hexa Bloom">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Hexa Bloom</title>
+<meta name="claude:search" content="A calm hex-stacking puzzle game for the phone. Drag stacks of coloured hexagons onto a honeycomb board; neighbours with the same colour slide together and ten of a colour disappear. A snowy Christmas look with a tree that fills with ornaments, plus meadow, dusk and paper looks, a greeting card and presents every few levels. Similar to Hexa Sort.">
+<style>
+:root {
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #FFF7EC;
+  --text: #3B3355;
+  --text-soft: #7A7194;
+  --glass: rgba(255,255,255,0.62);
+  --glass-border: rgba(255,255,255,0.9);
+  --glass-shadow: 0 8px 22px rgba(80,60,120,0.12);
+  --accent: #7B61FF;
+  --accent-2: #FF7DB0;
+  --accent-text: #FFFFFF;
+  --card: #FFFFFF;
+  --card-text: #3B3355;
+  --card-soft: #7A7194;
+  --track: rgba(255,255,255,0.75);
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: none;
+  transition: background .4s;
+}
+
+button { font-family: var(--font); cursor: pointer; touch-action: manipulation; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#safe-probe {
+  position: fixed; top: 0; left: 0;
+  visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#ambient, #board { position: fixed; inset: 0; display: block; }
+#ambient { pointer-events: none; z-index: 0; }
+#board { z-index: 1; touch-action: none; }
+
+[hidden] { display: none !important; }
+
+/* ---------- glass controls ---------- */
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+
+.round-btn {
+  width: 52px; height: 52px;
+  border-radius: 26px;
+  color: var(--text);
+  display: grid; place-items: center;
+  padding: 0;
+  transition: transform .15s var(--ease), opacity .2s;
+}
+.round-btn:active { transform: scale(.92); }
+.round-btn:disabled { opacity: .35; }
+.round-btn svg { width: 25px; height: 25px; }
+
+/* ---------- HUD ---------- */
+.hud {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 5;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) 0 calc(env(safe-area-inset-left) + 14px);
+  display: flex; flex-direction: column; gap: 12px;
+  pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.hud-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hud-right { display: flex; gap: 10px; }
+.level-pill {
+  padding: 0 20px; height: 46px; line-height: 44px;
+  border-radius: 23px;
+  font-weight: 800; font-size: 20px; letter-spacing: .2px;
+  white-space: nowrap;
+}
+.progress-wrap { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.progress {
+  position: relative; flex: 1;
+  height: 16px; border-radius: 8px;
+  background: var(--track);
+  overflow: hidden;
+}
+.progress-fill {
+  position: absolute; inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .6s var(--ease);
+}
+.progress-text {
+  min-width: 78px; text-align: right;
+  font-weight: 800; font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- coach marks ---------- */
+.coach {
+  position: fixed; left: 0; right: 0; z-index: 6;
+  margin: 0 auto;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  transform: translateY(8px);
+  padding: 11px 18px;
+  border-radius: 20px;
+  font-weight: 800; font-size: 17px; text-align: center;
+  opacity: 0;
+  transition: opacity .3s, transform .3s var(--ease);
+  pointer-events: none;
+}
+.coach.show { opacity: 1; transform: none; }
+
+.touch-dot {
+  position: fixed; left: 0; top: 0; z-index: 7;
+  width: 44px; height: 44px; margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 0 0 6px rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.25);
+  pointer-events: none;
+  opacity: 0;
+}
+.touch-dot.run { animation: dotmove 1.9s var(--ease) infinite; }
+@keyframes dotmove {
+  0% { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(1.15); }
+  12% { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(.9); }
+  62% { opacity: 1; transform: translate(var(--x1), var(--y1)) scale(.9); }
+  78% { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1.2); }
+  100% { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1.2); }
+}
+
+/* ---------- home ---------- */
+.home {
+  position: fixed; inset: 0; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 26px) 22px calc(env(safe-area-inset-bottom) + 22px);
+  transition: opacity .35s, transform .35s var(--ease);
+}
+.home.leaving { opacity: 0; transform: scale(.98); pointer-events: none; }
+.brand { text-align: center; }
+.brand .logo { width: 92px; height: 92px; margin: 0 auto; }
+.brand .logo svg { width: 100%; height: 100%; display: block; }
+.brand h1 {
+  margin: 6px 0 0;
+  font-size: 42px; font-weight: 900; letter-spacing: -.6px;
+}
+.art-card {
+  width: min(100%, 430px);
+  border-radius: 30px;
+  padding: 12px 12px 10px;
+  flex: 0 1 auto;
+}
+#art svg { width: 100%; height: auto; display: block; border-radius: 22px; }
+#art-caption {
+  margin: 8px 0 2px; text-align: center;
+  color: var(--text-soft); font-weight: 800; font-size: 17px;
+}
+.play-btn {
+  width: min(100%, 430px);
+  height: 82px; border: 0; border-radius: 41px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--accent-text);
+  font-weight: 900; font-size: 28px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  box-shadow: 0 14px 30px rgba(0,0,0,.2);
+  transition: transform .15s var(--ease);
+}
+.play-btn small { font-size: 16px; font-weight: 800; opacity: .9; }
+.play-btn:active { transform: scale(.97); }
+.home-row { display: flex; gap: 14px; }
+.chip-btn {
+  height: 54px; min-width: 54px; padding: 0 18px;
+  border-radius: 27px;
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 800; font-size: 18px;
+}
+.chip-btn svg { width: 24px; height: 24px; }
+.chip-btn:active { transform: scale(.95); }
+
+.grow { transform-box: fill-box; transform-origin: 50% 100%; animation: grow 1.4s var(--ease) both .3s; }
+@keyframes grow { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.pop-in { transform-box: fill-box; transform-origin: 50% 50%; animation: popin .9s cubic-bezier(.3,1.6,.5,1) both .4s; }
+@keyframes popin { from { transform: scale(0); } to { transform: scale(1); } }
+
+/* ---------- modal sheets ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px);
+  background: rgba(12, 10, 30, .38);
+  opacity: 0;
+  transition: opacity .25s;
+}
+.modal.open { opacity: 1; }
+.sheet {
+  width: min(100%, 410px);
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  background: var(--card);
+  color: var(--card-text);
+  border-radius: 32px;
+  padding: 28px 22px 22px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.32);
+  text-align: center;
+  transform: translateY(18px) scale(.97);
+  transition: transform .35s var(--ease);
+}
+.modal.open .sheet { transform: none; }
+.sheet h2 { margin: 2px 0 6px; font-size: 31px; font-weight: 900; letter-spacing: -.3px; }
+.sheet h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--card-soft); text-align: left; }
+.sheet p { margin: 6px 0; font-size: 19px; line-height: 1.42; color: var(--card-soft); }
+.sheet .big-emoji { font-size: 54px; line-height: 1; margin-bottom: 6px; }
+.sheet .note { font-size: 15px; }
+.btn {
+  display: block; width: 100%;
+  height: 62px; margin-top: 12px;
+  border: 0; border-radius: 31px;
+  font-size: 21px; font-weight: 800;
+  transition: transform .15s var(--ease);
+}
+.btn:active { transform: scale(.97); }
+.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); box-shadow: 0 10px 22px rgba(0,0,0,.15); }
+.btn.secondary { background: rgba(128,128,128,.13); color: var(--card-text); }
+.btn.small { height: 50px; font-size: 18px; }
+.btn-row { display: flex; gap: 10px; }
+.btn-row .btn { flex: 1; }
+
+.flower-line {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 14px 0 4px; font-size: 17px; font-weight: 700; color: var(--card-soft);
+}
+.flower-line svg { width: 34px; height: 34px; flex: none; }
+
+/* settings */
+.set-row {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 58px; gap: 12px;
+  font-size: 20px; font-weight: 700; text-align: left;
+  border-bottom: 1px solid rgba(128,128,128,.15);
+}
+.switch {
+  width: 64px; height: 38px; flex: none;
+  border: 0; border-radius: 19px; padding: 3px;
+  background: rgba(128,128,128,.3);
+  transition: background .2s;
+}
+.switch::after {
+  content: ''; display: block;
+  width: 32px; height: 32px; border-radius: 16px;
+  background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+  transition: transform .25s var(--ease);
+}
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(26px); }
+.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.look {
+  border: 3px solid transparent; border-radius: 20px;
+  padding: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 800; color: var(--card-text);
+}
+.look .sw {
+  width: 100%; aspect-ratio: 1; border-radius: 16px;
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.look .sw span { display: flex; gap: 3px; }
+.look .sw i { display: block; width: 12px; height: 12px; border-radius: 50%; }
+.look[aria-pressed="true"] { border-color: var(--accent); }
+.look[aria-pressed="true"] .sw { box-shadow: none; }
+.seg { display: flex; background: rgba(128,128,128,.13); border-radius: 18px; padding: 3px; }
+.seg button {
+  flex: 1; height: 44px; border: 0; border-radius: 15px;
+  background: none; color: var(--card-text);
+  font-size: 16px; font-weight: 800;
+}
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+
+/* gifts */
+.giftbox { width: 190px; height: 190px; margin: 6px auto 4px; display: block; }
+.giftbox .lid { transform-box: fill-box; transform-origin: 50% 100%; }
+.giftbox.wiggle { animation: wiggle 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes wiggle {
+  0%, 60%, 100% { transform: rotate(0); }
+  68% { transform: rotate(-5deg); } 76% { transform: rotate(5deg); }
+  84% { transform: rotate(-3deg); } 92% { transform: rotate(2deg); }
+}
+.giftbox.open .lid { animation: lidoff .7s cubic-bezier(.3,.6,.4,1) forwards; }
+@keyframes lidoff { to { transform: translate(40px, -120px) rotate(35deg); opacity: 0; } }
+.giftbox.open .body { animation: fadeout .5s .35s forwards; }
+@keyframes fadeout { to { opacity: 0; transform: scale(.9); } }
+.gift-content { animation: reveal .6s var(--ease) both; }
+@keyframes reveal { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+.gift-photo {
+  display: block; width: 100%; max-height: 52vh; object-fit: cover;
+  border-radius: 22px; margin: 4px 0 12px;
+  box-shadow: 0 10px 26px rgba(0,0,0,.18);
+}
+.gift-msg { font-size: 22px !important; line-height: 1.4 !important; color: var(--card-text) !important; font-weight: 700; }
+.gift-sign { font-size: 19px !important; font-style: italic; }
+.album { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.album-item {
+  display: flex; gap: 12px; align-items: center;
+  padding: 10px; border-radius: 20px;
+  background: rgba(128,128,128,.1);
+  border: 0; text-align: left; color: var(--card-text);
+  font-size: 17px; font-weight: 700; line-height: 1.3;
+}
+.album-item img, .album-item .thumb {
+  width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: cover;
+  display: grid; place-items: center; font-size: 30px;
+  background: rgba(128,128,128,.15);
+}
+.greeting-card { padding-top: 34px; }
+.greeting-card .sign { margin-top: 14px; font-size: 21px; font-style: italic; color: var(--card-text); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 28px); z-index: 30;
+  transform: translate(-50%, 20px);
+  padding: 14px 22px; border-radius: 22px;
+  background: rgba(20, 18, 40, .88); color: #fff;
+  font-weight: 800; font-size: 17px;
+  opacity: 0; transition: opacity .25s, transform .3s var(--ease);
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .grow, .pop-in, .giftbox.wiggle { animation: none; }
+}
+
+</style>
+</head>
+<body>
+<div id="safe-probe"></div>
+<canvas id="ambient" aria-hidden="true"></canvas>
+<canvas id="board" aria-label="Game board"></canvas>
+
+<header id="hud" class="hud" hidden>
+  <div class="hud-row">
+    <button class="round-btn glass" id="btn-home" aria-label="Home"></button>
+    <div class="level-pill glass" id="hud-level">Level 1</div>
+    <div class="hud-right">
+      <button class="round-btn glass" id="btn-undo" aria-label="Undo"></button>
+      <button class="round-btn glass" id="btn-hint" aria-label="Hint"></button>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-text" id="progress-text">0 / 30</div>
+  </div>
+</header>
+
+<div id="coach" class="coach glass" role="status" aria-live="polite"></div>
+<div id="touch-dot" class="touch-dot" hidden></div>
+
+<main id="home" class="home">
+  <div class="brand">
+    <div class="logo" id="logo"></div>
+    <h1>Hexa Bloom</h1>
+  </div>
+  <section class="art-card glass">
+    <div id="art"></div>
+    <p id="art-caption"></p>
+  </section>
+  <button class="play-btn" id="btn-play"><span id="play-label">Play</span><small id="play-level">Level 1</small></button>
+  <div class="home-row">
+    <button class="chip-btn glass" id="btn-gifts" aria-label="Gifts"></button>
+    <button class="chip-btn glass" id="btn-settings" aria-label="Settings"></button>
+  </div>
+</main>
+
+<div id="modal" class="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="photo-input" accept="image/*" multiple hidden>
+
+<script>
+(function () {
+"use strict";
+window.HB_BUILD = {"version": "1.0.0", "artifact": false};
+// ===== i18n.js =====
+// Text in English and German. The language follows the phone unless set in Settings.
+
+const STRINGS = {
+  en: {
+    play: 'Play',
+    level: 'Level',
+    praise: ['Wonderful!', 'Brilliant!', 'Lovely!', 'Well done!', 'Splendid!'],
+    levelDone: 'Level {n} complete',
+    flowerPlanted: 'A new flower grows in your garden',
+    next: 'Next level',
+    home: 'Home',
+    full: 'The board is full',
+    fullSub: 'Undo a move, or start the level again.',
+    undo: 'Undo',
+    retry: 'Try again',
+    hint: 'Hint',
+    tut1: 'Drag a stack onto the board',
+    tut2: 'Same colors slide together',
+    tut3: 'Ten of one color disappear',
+    tut4: 'Clear {n} tiles to finish the level',
+    gardenEmpty: 'Finish a level to plant your first flower',
+    gardenOne: '1 flower in your garden',
+    gardenMany: '{n} flowers in your garden',
+    settings: 'Settings',
+    sound: 'Sound',
+    haptics: 'Vibration',
+    look: 'Look',
+    language: 'Language',
+    auto: 'Phone',
+    close: 'Close',
+    restart: 'Restart level',
+    restartQ: 'Start this level again?',
+    yes: 'Yes',
+    no: 'No',
+    looks: { christmas: 'Christmas', meadow: 'Meadow', dusk: 'Dusk', paper: 'Paper' },
+    tilesLeft: '{n} to go',
+    openGift: 'Open your present',
+    giftTitle: 'A present for you!',
+    tapToOpen: 'Tap the present to open it',
+    gifts: 'Gifts',
+    greetingCard: 'Greeting card',
+    giftN: 'Gift {n}',
+    noGifts: 'Your first gift opens after level {n}.',
+    nextGift: 'Next gift after level {n}',
+    letsGo: "Let's play",
+    photos: 'Photos for the gifts',
+    photosCount: '{n} photos on this phone',
+    photosNone: 'No photos yet',
+    addPhotos: 'Add photos',
+    removePhotos: 'Remove photos',
+    removePhotosQ: 'Remove all photos from this phone?',
+    photosAdded: '{n} photos added',
+    photosNote: 'Photos stay on this phone. Each gift shows the next photo.',
+    photoError: 'A photo could not be added',
+    treeEmpty: 'Finish a level to hang your first ornament',
+    treeOne: '1 ornament on your tree',
+    treeMany: '{n} ornaments on your tree',
+    ornamentAdded: 'A new ornament for your tree',
+    noUndo: 'Nothing to undo',
+    continue: 'Continue',
+  },
+  de: {
+    play: 'Spielen',
+    level: 'Level',
+    praise: ['Wunderbar!', 'Großartig!', 'Herrlich!', 'Gut gemacht!', 'Prima!'],
+    levelDone: 'Level {n} geschafft',
+    flowerPlanted: 'Eine neue Blume wächst in deinem Garten',
+    next: 'Nächstes Level',
+    home: 'Start',
+    full: 'Das Feld ist voll',
+    fullSub: 'Nimm einen Zug zurück oder starte das Level neu.',
+    undo: 'Zurück',
+    retry: 'Nochmal',
+    hint: 'Tipp',
+    tut1: 'Ziehe einen Stapel auf das Feld',
+    tut2: 'Gleiche Farben wandern zusammen',
+    tut3: 'Zehn gleiche Farben verschwinden',
+    tut4: 'Räume {n} Plättchen ab, dann ist das Level geschafft',
+    gardenEmpty: 'Schaffe ein Level, dann wächst deine erste Blume',
+    gardenOne: '1 Blume in deinem Garten',
+    gardenMany: '{n} Blumen in deinem Garten',
+    settings: 'Einstellungen',
+    sound: 'Ton',
+    haptics: 'Vibration',
+    look: 'Aussehen',
+    language: 'Sprache',
+    auto: 'Wie Handy',
+    close: 'Schließen',
+    restart: 'Level neu starten',
+    restartQ: 'Dieses Level neu starten?',
+    yes: 'Ja',
+    no: 'Nein',
+    looks: { christmas: 'Weihnachten', meadow: 'Wiese', dusk: 'Abend', paper: 'Papier' },
+    tilesLeft: 'noch {n}',
+    openGift: 'Geschenk öffnen',
+    giftTitle: 'Ein Geschenk für dich!',
+    tapToOpen: 'Tippe auf das Geschenk',
+    gifts: 'Geschenke',
+    greetingCard: 'Grußkarte',
+    giftN: 'Geschenk {n}',
+    noGifts: 'Dein erstes Geschenk gibt es nach Level {n}.',
+    nextGift: 'Nächstes Geschenk nach Level {n}',
+    letsGo: 'Los geht\'s',
+    photos: 'Fotos für die Geschenke',
+    photosCount: '{n} Fotos auf diesem Handy',
+    photosNone: 'Noch keine Fotos',
+    addPhotos: 'Fotos hinzufügen',
+    removePhotos: 'Fotos entfernen',
+    removePhotosQ: 'Alle Fotos von diesem Handy entfernen?',
+    photosAdded: '{n} Fotos hinzugefügt',
+    photosNote: 'Die Fotos bleiben auf diesem Handy. Jedes Geschenk zeigt das nächste Foto.',
+    photoError: 'Ein Foto konnte nicht hinzugefügt werden',
+    treeEmpty: 'Schaffe ein Level, dann hängt die erste Kugel am Baum',
+    treeOne: '1 Kugel am Baum',
+    treeMany: '{n} Kugeln am Baum',
+    ornamentAdded: 'Eine neue Kugel für deinen Baum',
+    noUndo: 'Nichts zum Zurücknehmen',
+    continue: 'Weiter',
+  },
+};
+
+let LANG = 'en';
+
+function setLanguage(pref) {
+  let lang = pref;
+  if (!lang || lang === 'auto') {
+    const list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+    lang = String(list[0] || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+  }
+  LANG = STRINGS[lang] ? lang : 'en';
+  document.documentElement.lang = LANG;
+}
+
+function t(key, vars) {
+  const table = STRINGS[LANG] || STRINGS.en;
+  let value = key.split('.').reduce((obj, k) => (obj ? obj[k] : undefined), table);
+  if (value === undefined) value = key.split('.').reduce((obj, k) => (obj ? obj[k] : undefined), STRINGS.en);
+  if (typeof value === 'string' && vars) {
+    value = value.replace(/\{(\w+)\}/g, (m, name) => (vars[name] !== undefined ? vars[name] : m));
+  }
+  return value;
+}
+
+// ===== rng.js =====
+// Small seeded random generator (mulberry32). Its state is saved, so a resumed game deals the same stacks.
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  const rng = {
+    next() {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let x = s;
+      x = Math.imul(x ^ (x >>> 15), x | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    },
+    int(min, max) {
+      return min + Math.floor(rng.next() * (max - min + 1));
+    },
+    pick(list) {
+      return list[Math.floor(rng.next() * list.length)];
+    },
+    weighted(weights) {
+      let total = 0;
+      for (const w of weights) total += w;
+      let r = rng.next() * total;
+      for (let i = 0; i < weights.length; i++) {
+        r -= weights[i];
+        if (r < 0) return i;
+      }
+      return weights.length - 1;
+    },
+    get state() { return s; },
+    set state(v) { s = v >>> 0; },
+  };
+  return rng;
+}
+
+function seedFor(level, attempt) {
+  // Same level and attempt always give the same game.
+  let h = 2166136261 >>> 0;
+  const str = 'hexa-bloom:' + level + ':' + (attempt || 0);
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+// ===== hex.js =====
+// Hex board geometry. Flat-top hexagons in axial coordinates (q, r).
+// Board shapes are drawn as text masks: each row is a line, each character a column,
+// 'x' is a cell. Odd columns sit half a cell lower than even ones.
+
+const SQRT3 = Math.sqrt(3);
+const HEX_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+const SHAPES = {
+  hex19: [
+    '.xxx.',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    '..x..',
+  ],
+  ring18: [
+    '.xxx.',
+    'xxxxx',
+    'xx.xx',
+    'xxxxx',
+    '..x..',
+  ],
+  rect25: [
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+  ],
+  holes23: [
+    'xxxxx',
+    'xxxxx',
+    'x.x.x',
+    'xxxxx',
+    'xxxxx',
+  ],
+  rect30: [
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+  ],
+  holes28: [
+    'xxxxx',
+    'xxxxx',
+    'x.x.x',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+  ],
+  tall24: [
+    '.xxx.',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    '..x..',
+  ],
+  tall29: [
+    '.xxx.',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    'xxxxx',
+    '..x..',
+  ],
+};
+
+function maskCells(mask) {
+  const cells = [];
+  mask.forEach((line, row) => {
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] !== 'x') continue;
+      cells.push({ q: col, r: row - (col - (col & 1)) / 2 });
+    }
+  });
+  return cells;
+}
+
+function buildBoard(shapeName) {
+  const cells = maskCells(SHAPES[shapeName] || SHAPES.hex19);
+  const index = new Map(cells.map((c, i) => [c.q + ',' + c.r, i]));
+  const neighbors = cells.map((c) => {
+    const list = [];
+    for (const [dq, dr] of HEX_DIRS) {
+      const j = index.get((c.q + dq) + ',' + (c.r + dr));
+      if (j !== undefined) list.push(j);
+    }
+    return list;
+  });
+  return { shape: shapeName, cells, neighbors };
+}
+
+// Centre of a cell for hex radius 1; y is squashed by the camera tilt.
+function hexUnitPos(cell, tilt) {
+  return { x: 1.5 * cell.q, y: SQRT3 * (cell.r + cell.q / 2) * tilt };
+}
+
+// ===== rules.js =====
+// Game rules. A stack is an array of colour numbers, bottom first, top last.
+//
+// After a stack is placed, neighbouring stacks with the same top colour join:
+// the top tiles of that colour move onto one stack. If two or more neighbours match,
+// they all pour into the stack in the middle. With one match, the tiles go to the
+// single-colour ("pure") stack, else to the one with more tiles of that colour.
+// When a stack ends with CLEAR_AT or more tiles of one colour, those tiles disappear.
+// Every move and clear can uncover a new top colour, so the check repeats until
+// nothing changes.
+
+const CLEAR_AT = 10;
+
+function topColor(stack) {
+  return stack.length ? stack[stack.length - 1] : -1;
+}
+
+function topRun(stack) {
+  const n = stack.length;
+  if (!n) return 0;
+  const c = stack[n - 1];
+  let k = 1;
+  while (k < n && stack[n - 1 - k] === c) k++;
+  return k;
+}
+
+function isPure(stack) {
+  return stack.length > 0 && topRun(stack) === stack.length;
+}
+
+function runCount(stack) {
+  let runs = 0;
+  for (let i = 0; i < stack.length; i++) if (i === 0 || stack[i] !== stack[i - 1]) runs++;
+  return runs;
+}
+
+function cloneStacks(stacks) {
+  return stacks.map((s) => s.slice());
+}
+
+function transferTop(stacks, from, to, count) {
+  const src = stacks[from];
+  const moved = src.splice(src.length - count, count);
+  for (const c of moved) stacks[to].push(c);
+}
+
+// Resolves the board after a stack lands on `start`. Changes `stacks` in place.
+// Returns the events in order (for animation) and the number of tiles cleared.
+function resolveBoard(stacks, neighbors, start) {
+  const events = [];
+  let cleared = 0;
+  const queue = [start];
+  let guard = 0;
+  while (queue.length && guard++ < 10000) {
+    const x = queue.shift();
+    const sx = stacks[x];
+    if (!sx.length) continue;
+    const color = topColor(sx);
+    const matches = neighbors[x].filter((n) => topColor(stacks[n]) === color);
+
+    if (!matches.length) {
+      const run = topRun(sx);
+      if (run >= CLEAR_AT) {
+        sx.length -= run;
+        events.push({ type: 'clear', cell: x, color, count: run });
+        cleared += run;
+        if (sx.length) queue.unshift(x);
+      }
+      continue;
+    }
+
+    // Two or more matching neighbours all pour into this stack. With exactly one,
+    // tiles go to the single-colour stack, else to the bigger one, else here.
+    let best = x;
+    if (matches.length === 1) {
+      const n = matches[0];
+      const here = (isPure(sx) ? 1000 : 0) + topRun(sx) * 10 + 1;
+      const there = (isPure(stacks[n]) ? 1000 : 0) + topRun(stacks[n]) * 10;
+      if (there > here) best = n;
+    }
+
+    if (best === x) {
+      for (const n of matches) {
+        const k = topRun(stacks[n]);
+        transferTop(stacks, n, x, k);
+        events.push({ type: 'move', from: n, to: x, color, count: k });
+      }
+      queue.unshift(x);
+      for (const n of matches) queue.push(n);
+    } else {
+      const k = topRun(sx);
+      transferTop(stacks, x, best, k);
+      events.push({ type: 'move', from: x, to: best, color, count: k });
+      queue.unshift(best);
+      queue.push(x);
+    }
+  }
+  return { events, cleared };
+}
+
+function emptyCells(stacks) {
+  const list = [];
+  for (let i = 0; i < stacks.length; i++) if (!stacks[i].length) list.push(i);
+  return list;
+}
+
+function boardIsFull(stacks) {
+  for (const s of stacks) if (!s.length) return false;
+  return true;
+}
+
+// ===== levels.js =====
+// Levels, the starting board and the stacks offered in the tray.
+//
+// Difficulty levers per level:
+//   shape    board layout (see hex.js)
+//   colors   number of colours in play (3 to 7)
+//   goal     tiles to clear to finish the level
+//   min/max  tiles per offered stack
+//   seg      weights for stacks with 1, 2 or 3 colour bands
+//   help     chance that an offered stack's top colour matches a stack on the board
+//            that still has a free cell next to it (more help = easier)
+//   prefill  stacks already on the board at the start
+
+const LEVEL_TABLE = [
+  { shape: 'hex19', colors: 3, goal: 30, min: 2, max: 4, seg: [1, 0, 0], help: 0.85, prefill: 3 },
+  { shape: 'hex19', colors: 3, goal: 40, min: 2, max: 4, seg: [0.85, 0.15, 0], help: 0.6, prefill: 3 },
+  { shape: 'ring18', colors: 3, goal: 50, min: 2, max: 5, seg: [0.75, 0.25, 0], help: 0.5, prefill: 3 },
+  { shape: 'tall24', colors: 4, goal: 50, min: 2, max: 5, seg: [0.7, 0.3, 0], help: 0.45, prefill: 4 },
+  { shape: 'rect25', colors: 4, goal: 60, min: 2, max: 5, seg: [0.65, 0.33, 0.02], help: 0.4, prefill: 4 },
+  { shape: 'holes23', colors: 4, goal: 60, min: 2, max: 5, seg: [0.6, 0.35, 0.05], help: 0.4, prefill: 4 },
+  { shape: 'tall24', colors: 5, goal: 70, min: 2, max: 6, seg: [0.6, 0.35, 0.05], help: 0.4, prefill: 4 },
+  { shape: 'rect25', colors: 5, goal: 70, min: 2, max: 6, seg: [0.55, 0.38, 0.07], help: 0.35, prefill: 5 },
+  { shape: 'holes23', colors: 5, goal: 80, min: 2, max: 6, seg: [0.55, 0.38, 0.07], help: 0.35, prefill: 5 },
+  { shape: 'tall29', colors: 5, goal: 90, min: 3, max: 6, seg: [0.55, 0.38, 0.07], help: 0.35, prefill: 5 },
+];
+
+const LATE_SHAPES = ['rect25', 'holes23', 'tall24', 'tall29', 'holes28', 'rect25', 'holes23', 'rect30'];
+
+function levelParams(n) {
+  if (n <= LEVEL_TABLE.length) return Object.assign({ level: n }, LEVEL_TABLE[n - 1]);
+  const k = n - LEVEL_TABLE.length; // 1, 2, 3, ...
+  const colors = n <= 15 ? 5 : n <= 35 ? 6 : 7;
+  // Every fifth level is a breather, the one before it a little harder.
+  const wave = [0, 5, 10, 15, -20][(k - 1) % 5];
+  const goal = Math.min(80 + Math.floor(k * 2), 130) + wave;
+  return {
+    level: n,
+    shape: LATE_SHAPES[(k - 1) % LATE_SHAPES.length],
+    colors,
+    goal,
+    min: 2,
+    max: 6,
+    seg: [0.5, 0.4, 0.1],
+    help: Math.max(0.25, 0.35 - k * 0.004),
+    prefill: 5,
+  };
+}
+
+// Colours whose stacks still have a free cell next to them, weighted by how many
+// tiles of that colour sit on top.
+function helpfulTops(stacks, neighbors) {
+  const weight = new Map();
+  for (let i = 0; i < stacks.length; i++) {
+    const s = stacks[i];
+    if (!s.length) continue;
+    if (!neighbors[i].some((n) => !stacks[n].length)) continue;
+    const c = topColor(s);
+    weight.set(c, (weight.get(c) || 0) + topRun(s));
+  }
+  return Array.from(weight, ([color, w]) => ({ color, w }));
+}
+
+function makeStack(colorsTopFirst, parts) {
+  const stack = [];
+  for (let i = colorsTopFirst.length - 1; i >= 0; i--) {
+    for (let k = 0; k < parts[i]; k++) stack.push(colorsTopFirst[i]);
+  }
+  return stack;
+}
+
+function genStack(rng, p, stacks, neighbors) {
+  const free = emptyCells(stacks).length;
+  const crowded = free <= 3;
+  const segWeights = crowded ? [1, 0.25, 0] : p.seg;
+  const size = rng.int(p.min, p.max);
+  const bands = Math.min(size, 1 + rng.weighted(segWeights));
+  const help = Math.min(0.95, p.help + (crowded ? 0.25 : free <= 6 ? 0.1 : 0));
+
+  const tops = helpfulTops(stacks, neighbors);
+  let top;
+  if (tops.length && rng.next() < help) top = tops[rng.weighted(tops.map((x) => x.w))].color;
+  else top = rng.int(0, p.colors - 1);
+
+  const colors = [top];
+  while (colors.length < bands) {
+    let c;
+    do { c = rng.int(0, p.colors - 1); } while (c === colors[colors.length - 1]);
+    colors.push(c);
+  }
+  const parts = new Array(bands).fill(1);
+  for (let i = bands; i < size; i++) parts[rng.int(0, bands - 1)]++;
+  return makeStack(colors, parts);
+}
+
+function dealTray(rng, p, stacks, neighbors) {
+  const tray = [];
+  for (let i = 0; i < 3; i++) tray.push(genStack(rng, p, stacks, neighbors));
+  return tray;
+}
+
+function prefillBoard(rng, p, stacks, neighbors) {
+  let placed = 0;
+  let tries = 0;
+  while (placed < p.prefill && tries++ < 200) {
+    const free = emptyCells(stacks);
+    if (free.length <= 4) break;
+    const cell = rng.pick(free);
+    const size = rng.int(2, 4);
+    const bands = p.level >= 4 && rng.next() < 0.35 ? 2 : 1;
+    const colors = [rng.int(0, p.colors - 1)];
+    if (bands === 2) {
+      let c;
+      do { c = rng.int(0, p.colors - 1); } while (c === colors[0]);
+      colors.push(c);
+    }
+    // No ready-made matches at the start.
+    if (neighbors[cell].some((n) => topColor(stacks[n]) === colors[0])) continue;
+    const parts = bands === 2 ? [Math.max(1, size - 1), 1] : [size];
+    stacks[cell] = makeStack(colors, parts);
+    placed++;
+  }
+}
+
+// Level 1 is scripted so the first move always shows a merge.
+const LEVEL1_START = {
+  stacks: { 8: [0, 0, 0, 0], 12: [1, 1, 1], 1: [2, 2, 2] },
+  tray: [[0, 0, 0], [1, 1], [2, 2]],
+};
+
+function newGame(level, attempt) {
+  const p = levelParams(level);
+  const board = buildBoard(p.shape);
+  const rng = makeRng(seedFor(level, attempt));
+  const stacks = board.cells.map(() => []);
+  let tray;
+  if (level === 1 && !attempt) {
+    for (const [cell, s] of Object.entries(LEVEL1_START.stacks)) stacks[Number(cell)] = s.slice();
+    tray = LEVEL1_START.tray.map((s) => s.slice());
+  } else {
+    prefillBoard(rng, p, stacks, board.neighbors);
+    tray = dealTray(rng, p, stacks, board.neighbors);
+  }
+  return { level, attempt: attempt || 0, params: p, board, stacks, tray, cleared: 0, rng };
+}
+
+// Plays one stack from the tray. Shared by the real game, the hint and the balance bot.
+function applyMove(g, slot, cell) {
+  const stack = g.tray[slot];
+  g.tray[slot] = null;
+  g.stacks[cell] = stack.slice();
+  const res = resolveBoard(g.stacks, g.board.neighbors, cell);
+  g.cleared += res.cleared;
+  let dealt = false;
+  if (g.tray.every((s) => !s)) {
+    g.tray = dealTray(g.rng, g.params, g.stacks, g.board.neighbors);
+    dealt = true;
+  }
+  return { stack, events: res.events, cleared: res.cleared, dealt };
+}
+
+// ===== hint.js =====
+// Hint: tries every offered stack on every free cell and scores the board after it.
+// The same scoring drives the balance bot (simulateLevel).
+
+function scoreBoardAfter(stacks, neighbors, stack, cell) {
+  const sim = cloneStacks(stacks);
+  sim[cell] = stack.slice();
+  const res = resolveBoard(sim, neighbors, cell);
+  let moved = 0;
+  for (const e of res.events) if (e.type === 'move') moved += e.count;
+  let free = 0;
+  let messy = 0;
+  let near = 0;
+  for (let i = 0; i < sim.length; i++) {
+    const s = sim[i];
+    if (!s.length) { free++; continue; }
+    messy += runCount(s) - 1;
+    // Same colour one band below a neighbour's top is a merge waiting to happen.
+    for (const n of neighbors[i]) {
+      const o = sim[n];
+      if (o.length && n > i && topRun(s) < s.length && s[s.length - topRun(s) - 1] === topColor(o)) near++;
+    }
+  }
+  return res.cleared * 100 + moved * 6 + free * 12 - messy * 5 + near * 2;
+}
+
+function rankMoves(stacks, neighbors, tray) {
+  const moves = [];
+  const free = emptyCells(stacks);
+  for (let slot = 0; slot < tray.length; slot++) {
+    if (!tray[slot]) continue;
+    for (const cell of free) {
+      moves.push({ slot, cell, score: scoreBoardAfter(stacks, neighbors, tray[slot], cell) });
+    }
+  }
+  moves.sort((a, b) => b.score - a.score || a.slot - b.slot || a.cell - b.cell);
+  return moves;
+}
+
+function bestMove(stacks, neighbors, tray) {
+  return rankMoves(stacks, neighbors, tray)[0] || null;
+}
+
+// Balance bot. policy 'greedy' always takes the best move; 'casual' takes the best
+// move 60% of the time, the second best 25%, otherwise a random legal move;
+// 'random' places any stack on any free cell.
+function simulateLevel(level, attempt, policy, maxMoves) {
+  const g = newGame(level, attempt);
+  const pick = makeRng(seedFor(level, 1000 + (attempt || 0)));
+  const limit = maxMoves || 600;
+  let moves = 0;
+  while (moves < limit) {
+    const ranked = rankMoves(g.stacks, g.board.neighbors, g.tray);
+    if (!ranked.length) return { won: false, moves, cleared: g.cleared };
+    let choice = ranked[0];
+    if (policy === 'random') {
+      choice = ranked[Math.floor(pick.next() * ranked.length)];
+    } else if (policy === 'casual') {
+      const r = pick.next();
+      if (r < 0.6) choice = ranked[0];
+      else if (r < 0.85) choice = ranked[Math.min(1, ranked.length - 1)];
+      else choice = pick.pick(ranked);
+    }
+    applyMove(g, choice.slot, choice.cell);
+    moves++;
+    if (g.cleared >= g.params.goal) return { won: true, moves, cleared: g.cleared };
+    if (boardIsFull(g.stacks)) return { won: false, moves, cleared: g.cleared };
+  }
+  return { won: false, moves, cleared: g.cleared };
+}
+
+function balanceReport(fromLevel, toLevel, runs) {
+  const rows = [];
+  for (let n = fromLevel; n <= toLevel; n++) {
+    const row = { level: n, greedy: 0, casual: 0, random: 0, moves: 0 };
+    for (let a = 0; a < runs; a++) {
+      const gr = simulateLevel(n, a, 'greedy');
+      const ca = simulateLevel(n, a, 'casual');
+      const ra = simulateLevel(n, a, 'random');
+      if (gr.won) row.greedy++;
+      if (ca.won) row.casual++;
+      if (ra.won) row.random++;
+      row.moves += ca.moves;
+    }
+    row.greedy = Math.round((100 * row.greedy) / runs);
+    row.casual = Math.round((100 * row.casual) / runs);
+    row.random = Math.round((100 * row.random) / runs);
+    row.moves = Math.round(row.moves / runs);
+    const p = levelParams(n);
+    row.shape = p.shape;
+    row.colors = p.colors;
+    row.goal = p.goal;
+    rows.push(row);
+  }
+  return rows;
+}
+
+// ===== store.js =====
+// Saves (localStorage) and photos (IndexedDB). Both stay on the phone.
+
+const SAVE_KEY = 'hexa-bloom-save-v1';
+
+function defaultSave() {
+  return {
+    v: 1,
+    level: 1,
+    attempts: {},
+    settings: { sound: true, haptics: true, theme: null, lang: 'auto' },
+    tutorialDone: false,
+    greeted: false,
+    giftsOpened: 0,
+    newFlower: false,
+    stats: { wins: 0, tiles: 0 },
+    game: null,
+  };
+}
+
+function loadSave() {
+  const base = defaultSave();
+  let data = null;
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) data = JSON.parse(raw);
+  } catch (e) {
+    data = null;
+  }
+  if (!data || typeof data !== 'object') return base;
+  const merged = Object.assign(base, data);
+  merged.settings = Object.assign(defaultSave().settings, data.settings || {});
+  merged.stats = Object.assign(defaultSave().stats, data.stats || {});
+  merged.attempts = data.attempts || {};
+  return merged;
+}
+
+function writeSave(save) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function askPersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (e) {
+    // not supported
+  }
+}
+
+const Photos = (() => {
+  const DB_NAME = 'hexa-bloom';
+  const STORE = 'photos';
+  let dbPromise = null;
+
+  function open() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error('IndexedDB not available'));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    dbPromise.catch(() => { dbPromise = null; });
+    return dbPromise;
+  }
+
+  function run(mode, work) {
+    return open().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      const store = tx.objectStore(STORE);
+      let result;
+      work(store, (r) => { result = r; });
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    }));
+  }
+
+  function list() {
+    return run('readonly', (store, set) => {
+      const req = store.getAll();
+      req.onsuccess = () => set((req.result || []).sort((a, b) => a.id - b.id));
+    }).catch(() => []);
+  }
+
+  function add(blob) {
+    return run('readwrite', (store) => { store.add({ blob, added: Date.now() }); });
+  }
+
+  function clear() {
+    return run('readwrite', (store) => { store.clear(); });
+  }
+
+  // Shrinks a picked photo to at most 1400 px on its long side (about 200-400 KB).
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not read this photo'));
+      };
+      img.src = url;
+    });
+  }
+
+  return { list, add, clear, shrink };
+})();
+
+// ===== audio.js =====
+// Soft synthesized sounds (no sound files needed). On iPhone, web sounds follow the
+// ring/silent switch, and they can only start after the first touch.
+
+const Sound = (() => {
+  let ctx = null;
+  let master = null;
+  let enabled = true;
+
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        ctx = new AC();
+      } catch (e) {
+        return null;
+      }
+      master = ctx.createGain();
+      master.gain.value = 0.55;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function bell(freq, dur, vol, when, type) {
+    if (!enabled) return;
+    const c = ensure();
+    if (!c || c.state !== 'running') return;
+    const t0 = c.currentTime + (when || 0);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.connect(master);
+    const o1 = c.createOscillator();
+    o1.type = type || 'sine';
+    o1.frequency.setValueAtTime(freq, t0);
+    o1.connect(g);
+    const g2 = c.createGain();
+    g2.gain.value = 0.18;
+    g2.connect(g);
+    const o2 = c.createOscillator();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(freq * 2.01, t0);
+    o2.connect(g2);
+    o1.start(t0);
+    o2.start(t0);
+    o1.stop(t0 + dur + 0.05);
+    o2.stop(t0 + dur + 0.05);
+  }
+
+  function thud(freq, dur, vol) {
+    if (!enabled) return;
+    const c = ensure();
+    if (!c || c.state !== 'running') return;
+    const t0 = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(freq, t0);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.6, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+
+  // Major pentatonic steps, so rising ticks always sound pleasant.
+  const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31];
+  const C5 = 523.25;
+  const note = (semi) => C5 * Math.pow(2, semi / 12);
+
+  return {
+    unlock() { ensure(); },
+    setEnabled(v) { enabled = !!v; },
+    get enabled() { return enabled; },
+    pick() { bell(note(7), 0.12, 0.12); },
+    drop() { thud(190, 0.18, 0.4); },
+    tick(i) { bell(note(STEPS[Math.min(i, STEPS.length - 1)]), 0.16, 0.13); },
+    clear() { [0, 4, 7, 12].forEach((s, i) => bell(note(s + 12), 0.5, 0.11, i * 0.05)); },
+    deal() { [0, 7].forEach((s, i) => bell(note(s - 5), 0.14, 0.07, i * 0.07)); },
+    win() { [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => bell(note(s), 0.7, 0.12, i * 0.09, 'triangle')); },
+    full() { bell(note(-5), 0.4, 0.12); bell(note(-8), 0.6, 0.12, 0.2); },
+    tap() { bell(note(12), 0.07, 0.07); },
+    undo() { [7, 0].forEach((s, i) => bell(note(s), 0.12, 0.08, i * 0.06)); },
+    gift() { [12, 16, 19, 24, 28].forEach((s, i) => bell(note(s), 0.8, 0.1, i * 0.12)); },
+  };
+})();
+
+// ===== haptics.js =====
+// Haptic taps. In a future App Store build (Capacitor) the native Haptics plugin is used.
+// Android browsers have navigator.vibrate. iPhone Safari has no vibration API; since
+// iOS 18 toggling a hidden switch control gives a light tap, which is used here.
+
+const Haptics = (() => {
+  let enabled = true;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function iosTap() {
+    const label = document.createElement('label');
+    label.setAttribute('aria-hidden', 'true');
+    label.style.display = 'none';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    label.appendChild(input);
+    document.head.appendChild(label);
+    label.click();
+    document.head.removeChild(label);
+  }
+
+  function fire(strength) {
+    if (!enabled) return;
+    try {
+      const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+      if (cap) {
+        cap.impact({ style: strength === 2 ? 'HEAVY' : strength === 1 ? 'MEDIUM' : 'LIGHT' });
+      } else if (navigator.vibrate) {
+        navigator.vibrate(strength === 2 ? 28 : strength === 1 ? 16 : 8);
+      } else if (isIOS) {
+        iosTap();
+      }
+    } catch (e) {
+      // Haptics are a bonus; never let them break the game.
+    }
+  }
+
+  return {
+    setEnabled(v) { enabled = !!v; },
+    light() { fire(0); },
+    medium() { fire(1); },
+    heavy() { fire(2); },
+  };
+})();
+
+// ===== themes.js =====
+// The four looks. `css` feeds the HTML interface, the rest the board drawing.
+// Palettes are ordered by how distinct the colours are: early levels use the first three.
+
+const THEMES = {
+  christmas: {
+    id: 'christmas',
+    dark: true,
+    progress: 'tree',
+    ambient: 'snow',
+    css: {
+      '--bg': 'linear-gradient(180deg, #0D203D 0%, #15315A 55%, #1C4467 100%)',
+      '--text': '#FFFFFF',
+      '--text-soft': '#C6D6EE',
+      '--glass': 'rgba(255,255,255,0.13)',
+      '--glass-border': 'rgba(255,255,255,0.24)',
+      '--glass-shadow': '0 8px 24px rgba(0,0,0,0.28)',
+      '--accent': '#E63946',
+      '--accent-2': '#F4C430',
+      '--accent-text': '#FFFFFF',
+      '--card': 'rgba(255,253,248,0.97)',
+      '--card-text': '#1E2B44',
+      '--card-soft': '#5B6880',
+      '--track': 'rgba(255,255,255,0.16)',
+      '--theme-color': '#0D203D',
+    },
+    plate: 'rgba(255,255,255,0.06)',
+    socket: 'rgba(214,232,255,0.15)',
+    socketEdge: 'rgba(255,255,255,0.20)',
+    target: 'rgba(244,196,48,0.30)',
+    targetEdge: '#F4C430',
+    trayPanel: 'rgba(255,255,255,0.08)',
+    slotPlate: 'rgba(255,255,255,0.12)',
+    shadow: 'rgba(0,0,0,0.38)',
+    floatText: '#FFFFFF',
+    tile: { thick: 0.13, side: 0.3, gloss: 0.35, edge: 0.45 },
+    palette: ['#E63946', '#2DB36F', '#F4C430', '#6FB7FF', '#A57BFF', '#FF7AB6', '#EEF3F9'],
+  },
+  meadow: {
+    id: 'meadow',
+    dark: false,
+    progress: 'garden',
+    ambient: 'none',
+    css: {
+      '--bg': 'radial-gradient(120% 60% at 15% 8%, #FFE9D6 0%, rgba(255,233,214,0) 60%), radial-gradient(110% 55% at 95% 95%, #DCEBFF 0%, rgba(220,235,255,0) 60%), linear-gradient(180deg, #FFF7EC 0%, #F8EEF6 55%, #EEF3F8 100%)',
+      '--text': '#3B3355',
+      '--text-soft': '#7A7194',
+      '--glass': 'rgba(255,255,255,0.62)',
+      '--glass-border': 'rgba(255,255,255,0.9)',
+      '--glass-shadow': '0 8px 22px rgba(80,60,120,0.12)',
+      '--accent': '#7B61FF',
+      '--accent-2': '#FF7DB0',
+      '--accent-text': '#FFFFFF',
+      '--card': 'rgba(255,255,255,0.96)',
+      '--card-text': '#3B3355',
+      '--card-soft': '#7A7194',
+      '--track': 'rgba(255,255,255,0.75)',
+      '--theme-color': '#FFF7EC',
+    },
+    plate: 'rgba(255,255,255,0.45)',
+    socket: 'rgba(255,255,255,0.88)',
+    socketEdge: 'rgba(110,90,150,0.12)',
+    target: 'rgba(123,97,255,0.22)',
+    targetEdge: '#7B61FF',
+    trayPanel: 'rgba(255,255,255,0.5)',
+    slotPlate: 'rgba(255,255,255,0.75)',
+    shadow: 'rgba(60,40,100,0.18)',
+    floatText: '#3B3355',
+    tile: { thick: 0.13, side: 0.26, gloss: 0.45, edge: 0.4 },
+    palette: ['#F2545B', '#3D8BFF', '#FFC23D', '#3CC27A', '#9B6BF2', '#FF7DB8', '#1EBFB3'],
+  },
+  dusk: {
+    id: 'dusk',
+    dark: true,
+    progress: 'garden',
+    ambient: 'fireflies',
+    css: {
+      '--bg': 'radial-gradient(90% 50% at 80% 10%, rgba(140,90,220,0.35) 0%, rgba(140,90,220,0) 70%), linear-gradient(180deg, #1B1838 0%, #2A2152 55%, #1A2C4A 100%)',
+      '--text': '#F3F0FF',
+      '--text-soft': '#B9B2D9',
+      '--glass': 'rgba(255,255,255,0.10)',
+      '--glass-border': 'rgba(255,255,255,0.18)',
+      '--glass-shadow': '0 8px 24px rgba(0,0,0,0.3)',
+      '--accent': '#A88BFF',
+      '--accent-2': '#FF8AC9',
+      '--accent-text': '#1B1838',
+      '--card': 'rgba(40,34,78,0.97)',
+      '--card-text': '#F3F0FF',
+      '--card-soft': '#B9B2D9',
+      '--track': 'rgba(255,255,255,0.14)',
+      '--theme-color': '#1B1838',
+    },
+    plate: 'rgba(255,255,255,0.05)',
+    socket: 'rgba(255,255,255,0.11)',
+    socketEdge: 'rgba(255,255,255,0.12)',
+    target: 'rgba(168,139,255,0.32)',
+    targetEdge: '#C2AEFF',
+    trayPanel: 'rgba(255,255,255,0.06)',
+    slotPlate: 'rgba(255,255,255,0.11)',
+    shadow: 'rgba(0,0,0,0.4)',
+    floatText: '#FFFFFF',
+    tile: { thick: 0.13, side: 0.3, gloss: 0.3, edge: 0.45 },
+    palette: ['#FF6B6B', '#4DA3FF', '#FFD24D', '#4ADE80', '#B388FF', '#FF8AC9', '#2DD4BF'],
+  },
+  paper: {
+    id: 'paper',
+    dark: false,
+    progress: 'garden',
+    ambient: 'none',
+    css: {
+      '--bg': 'linear-gradient(180deg, #F5F1E9 0%, #F1ECE2 100%)',
+      '--text': '#34312B',
+      '--text-soft': '#8A8476',
+      '--glass': 'rgba(255,255,255,0.92)',
+      '--glass-border': '#E3DDD0',
+      '--glass-shadow': '0 2px 8px rgba(60,50,30,0.08)',
+      '--accent': '#D9604C',
+      '--accent-2': '#E3B23C',
+      '--accent-text': '#FFFFFF',
+      '--card': '#FFFFFF',
+      '--card-text': '#34312B',
+      '--card-soft': '#8A8476',
+      '--track': '#E7E1D6',
+      '--theme-color': '#F5F1E9',
+    },
+    plate: 'rgba(0,0,0,0)',
+    socket: '#E7E1D5',
+    socketEdge: 'rgba(60,50,30,0.06)',
+    target: 'rgba(217,96,76,0.2)',
+    targetEdge: '#D9604C',
+    trayPanel: 'rgba(60,50,30,0.04)',
+    slotPlate: '#EAE4D9',
+    shadow: 'rgba(60,50,30,0.14)',
+    floatText: '#34312B',
+    tile: { thick: 0.09, side: 0.2, gloss: 0, edge: 0.3 },
+    palette: ['#D9604C', '#4A7BB7', '#E3B23C', '#6FA67A', '#8E6BB0', '#E08AA5', '#3E9E9A'],
+  },
+};
+
+const THEME_ORDER = ['christmas', 'meadow', 'dusk', 'paper'];
+
+function defaultThemeId(date) {
+  const d = date || new Date();
+  const m = d.getMonth();
+  const day = d.getDate();
+  return (m === 11 || (m === 0 && day <= 6)) ? 'christmas' : 'meadow';
+}
+
+// Colour helpers
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixRgb(a, b, t) {
+  return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+}
+
+function rgbStr(c, alpha) {
+  return alpha === undefined ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+}
+
+// Pre-computed shades for each palette colour of a theme.
+function tileShades(theme) {
+  return theme.palette.map((hex) => {
+    const base = hexToRgb(hex);
+    const black = [20, 16, 40];
+    const white = [255, 255, 255];
+    return {
+      top: rgbStr(base),
+      side: rgbStr(mixRgb(base, black, theme.tile.side)),
+      edge: rgbStr(mixRgb(base, black, theme.tile.edge), 0.55),
+      gloss: rgbStr(mixRgb(base, white, 0.55), theme.tile.gloss),
+      label: rgbStr(mixRgb(base, black, 0.55), 0.9),
+      under: rgbStr(mixRgb(base, black, 0.4)),
+      light: rgbStr(mixRgb(base, white, 0.35)),
+      hex,
+    };
+  });
+}
+
+// ===== gift.js =====
+// ===== Personal content for the gift: Anjo edits this file, then runs build.py =====
+//
+// greeting*   shown once, the first time she opens the app (and later in the gift album)
+// messages    one per gift; gift 1 opens after level `everyLevels`, gift 2 after twice that, ...
+//             {level} is replaced by the level she just finished.
+// Photos are NOT stored here (the website is public). Add them on her iPhone under
+// Settings -> Add photos; they stay on that phone and are shown in the gifts in order.
+//
+// DRAFT TEXTS: replace them with your own words before you give the app away.
+
+const GIFT = {
+  enabled: true,
+  greetingTitle: 'Frohe Weihnachten, Mama!',
+  greetingText: 'Dieses kleine Spiel habe ich nur für dich gebaut. Es läuft ohne Internet, ohne Werbung und ohne Zeitdruck. Alle paar Level wartet ein kleines Geschenk auf dich.',
+  signature: 'Dein Anjo',
+  everyLevels: 3,
+  messages: [
+    'Danke für alles, was du für mich tust. Ich hab dich lieb!',
+    'Schon {level} Level geschafft. Du bist richtig gut darin!',
+    'Kleiner Tipp von mir: erst schauen, dann stapeln. 😉',
+    'Egal wo ich gerade bin, ich denke an dich.',
+    'Zeit für eine Pause? Ein Tee und noch ein Level. ☕',
+    'Frohe Weihnachten und ein wunderbares neues Jahr!',
+  ],
+};
+
+// Gift number k (1, 2, ...) unlocks after level k * everyLevels.
+function giftForLevel(level, photoCount) {
+  if (!GIFT.enabled || level % GIFT.everyLevels !== 0) return 0;
+  const k = level / GIFT.everyLevels;
+  return k <= Math.max(GIFT.messages.length, photoCount) ? k : 0;
+}
+
+function giftMessage(k, level) {
+  const msg = GIFT.messages[k - 1];
+  return msg ? msg.replace('{level}', String(level)) : '';
+}
+
+// ===== render.js =====
+// Board drawing on a canvas. Hex tiles are drawn as short prisms seen from a tilted
+// camera, so a stack looks like a little tower. Only the top tile's face is drawn;
+// the tiles below show their side band.
+
+const TILT = 0.78;
+const HEXK = Array.from({ length: 6 }, (_, i) => ({
+  x: Math.cos((Math.PI / 3) * i),
+  y: Math.sin((Math.PI / 3) * i) * TILT,
+}));
+
+const View = {
+  canvas: null,
+  ctx: null,
+  dpr: 1,
+  w: 0,
+  h: 0,
+  theme: null,
+  shades: null,
+  L: null, // layout
+  dirty: true,
+  safe: { top: 0, right: 0, bottom: 0, left: 0 },
+  shadowSprite: null,
+};
+
+function initView(canvas) {
+  View.canvas = canvas;
+  View.ctx = canvas.getContext('2d');
+}
+
+function setViewTheme(theme) {
+  View.theme = theme;
+  View.shades = tileShades(theme);
+  View.shadowSprite = null;
+  View.dirty = true;
+}
+
+function readSafeArea() {
+  const probe = document.getElementById('safe-probe');
+  if (!probe) return;
+  const cs = getComputedStyle(probe);
+  View.safe = {
+    top: parseFloat(cs.paddingTop) || 0,
+    right: parseFloat(cs.paddingRight) || 0,
+    bottom: parseFloat(cs.paddingBottom) || 0,
+    left: parseFloat(cs.paddingLeft) || 0,
+  };
+}
+
+function resizeCanvas() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // Keep the backing store under 4096 px a side so phone GPUs accelerate it.
+  const scale = Math.min(dpr, 4096 / Math.max(w, h));
+  View.w = w;
+  View.h = h;
+  View.dpr = scale;
+  View.canvas.width = Math.round(w * scale);
+  View.canvas.height = Math.round(h * scale);
+  View.canvas.style.width = w + 'px';
+  View.canvas.style.height = h + 'px';
+  View.dirty = true;
+}
+
+// Places the board between the HUD and the tray, as big as fits (capped for tablets).
+function computeLayout(board, hudBottom) {
+  const { w, h, safe } = View;
+  const thick = View.theme.tile.thick;
+  const trayH = Math.max(132, Math.min(170, h * 0.2));
+  const trayTop = h - safe.bottom - trayH;
+  const top = hudBottom + 6;
+  const bottom = trayTop - 6;
+
+  const units = board.cells.map((c) => hexUnitPos(c, TILT));
+  const minX = Math.min(...units.map((u) => u.x)) - 1;
+  const maxX = Math.max(...units.map((u) => u.x)) + 1;
+  const hy = (SQRT3 / 2) * TILT;
+  const headroom = thick * 5; // room for stacks in the back row
+  const coreTop = Math.min(...units.map((u) => u.y)) - hy;
+  const coreBottom = Math.max(...units.map((u) => u.y)) + hy + thick * 1.5;
+  const unitW = maxX - minX;
+  const unitH = coreBottom - coreTop + headroom;
+  const s = Math.max(14, Math.min((w - safe.left - safe.right - 24) / unitW, (bottom - top) / unitH, 60));
+  const ox = (w - unitW * s) / 2 - minX * s;
+  // Centre the board itself, but never let the back row's stacks reach the HUD.
+  const centred = top + ((bottom - top) - (coreBottom - coreTop) * s) / 2 - coreTop * s;
+  const oy = Math.max(centred, top + headroom * s - coreTop * s);
+  const cells = units.map((u) => ({ x: ox + u.x * s, y: oy + u.y * s }));
+
+  const spacing = Math.min(w * 0.3, 136);
+  const slotY = trayTop + trayH * 0.6;
+  const slots = [0, 1, 2].map((i) => ({ x: w / 2 + (i - 1) * spacing, y: slotY }));
+  const ts = Math.max(26, Math.min(s * 0.92, 44));
+
+  View.L = {
+    s,
+    r: s * 0.91,
+    th: s * thick,
+    cells,
+    order: cells.map((c, i) => i).sort((a, b) => cells[a].y - cells[b].y || cells[a].x - cells[b].x),
+    trayTop,
+    trayH,
+    slots,
+    spacing,
+    ts,
+    tr: ts * 0.91,
+    tth: ts * thick,
+    boardTop: top,
+  };
+  View.shadowSprite = null;
+  View.dirty = true;
+  return View.L;
+}
+
+function makeShadowSprite(r) {
+  const size = Math.ceil(r * 2.6);
+  const c = document.createElement('canvas');
+  const dpr = View.dpr;
+  c.width = Math.ceil(size * dpr);
+  c.height = Math.ceil(size * TILT * dpr);
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr * TILT);
+  const grad = g.createRadialGradient(size / 2, size / 2, r * 0.4, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, View.theme.shadow);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return { canvas: c, w: size, h: size * TILT, r };
+}
+
+// ---- primitive shapes ----
+
+function pathHex(ctx, cx, cy, r) {
+  ctx.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y);
+  for (let i = 1; i < 6; i++) ctx.lineTo(cx + r * HEXK[i].x, cy + r * HEXK[i].y);
+  ctx.closePath();
+}
+
+function drawBand(ctx, cx, cy, r, th, shade) {
+  // cy is this tile's top-face level; the band hangs below the front edges.
+  ctx.beginPath();
+  ctx.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y);
+  ctx.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y);
+  ctx.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y);
+  ctx.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y);
+  ctx.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y + th);
+  ctx.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y + th);
+  ctx.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y + th);
+  ctx.lineTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y + th);
+  ctx.closePath();
+  ctx.fillStyle = shade.side;
+  ctx.fill();
+  // seam to the tile below
+  ctx.beginPath();
+  ctx.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y + th);
+  ctx.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y + th);
+  ctx.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y + th);
+  ctx.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y + th);
+  ctx.strokeStyle = shade.edge;
+  ctx.lineWidth = Math.max(0.8, r * 0.025);
+  ctx.stroke();
+}
+
+function drawFace(ctx, cx, cy, r, shade, squash, noGloss) {
+  const k = squash === undefined ? 1 : squash;
+  ctx.beginPath();
+  ctx.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y * k);
+  for (let i = 1; i < 6; i++) ctx.lineTo(cx + r * HEXK[i].x, cy + r * HEXK[i].y * k);
+  ctx.closePath();
+  ctx.fillStyle = k < 0 ? shade.under : shade.top;
+  ctx.fill();
+  if (!noGloss && View.theme.tile.gloss > 0 && k > 0.3) {
+    ctx.beginPath();
+    ctx.moveTo(cx + r * 0.92 * HEXK[3].x, cy + r * 0.92 * HEXK[3].y * k);
+    ctx.lineTo(cx + r * 0.92 * HEXK[4].x, cy + r * 0.92 * HEXK[4].y * k);
+    ctx.lineTo(cx + r * 0.92 * HEXK[5].x, cy + r * 0.92 * HEXK[5].y * k);
+    ctx.lineTo(cx + r * 0.92 * HEXK[0].x, cy + r * 0.92 * HEXK[0].y * k);
+    ctx.strokeStyle = shade.gloss;
+    ctx.lineWidth = Math.max(1, r * 0.06);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+}
+
+function drawLabel(ctx, cx, cy, r, text, shade) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, TILT);
+  ctx.fillStyle = shade.label;
+  ctx.font = `800 ${Math.round(r * 0.62)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 0, r * 0.04);
+  ctx.restore();
+}
+
+// A whole stack with its base at (cx, cy).
+function drawStack(ctx, cx, cy, r, th, stack, opts) {
+  const n = stack.length;
+  if (!n) return;
+  const shades = View.shades;
+  if (opts && opts.shadow) drawShadow(ctx, cx, cy, r, opts.shadow);
+  for (let i = 0; i < n; i++) drawBand(ctx, cx, cy - (i + 1) * th, r, th, shades[stack[i]]);
+  const topY = cy - n * th;
+  const shade = shades[stack[n - 1]];
+  drawFace(ctx, cx, topY, r, shade);
+  if (opts && opts.label) {
+    const run = topRun(stack);
+    if (run > 1) drawLabel(ctx, cx, topY, r, String(run), shade);
+  }
+}
+
+function drawShadow(ctx, cx, cy, r, alpha) {
+  if (!View.shadowSprite || Math.abs(View.shadowSprite.r - r) > 0.5) View.shadowSprite = makeShadowSprite(r);
+  const sp = View.shadowSprite;
+  const k = r / sp.r;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(sp.canvas, cx - (sp.w * k) / 2, cy - (sp.h * k) / 2 + r * 0.1, sp.w * k, sp.h * k);
+  ctx.globalAlpha = 1;
+}
+
+function roundRect(ctx, x, y, w, h, rad) {
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+// ---- full frame ----
+
+function renderFrame(game, now) {
+  const ctx = View.ctx;
+  const L = View.L;
+  const T = View.theme;
+  ctx.setTransform(View.dpr, 0, 0, View.dpr, 0, 0);
+  ctx.clearRect(0, 0, View.w, View.h);
+  if (!game || !L) return;
+  const disp = game.display;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+
+  // Honeycomb plate under the board
+  if (T.plate !== 'rgba(0,0,0,0)') {
+    ctx.beginPath();
+    for (const c of L.cells) pathHex(ctx, c.x, c.y, L.s * 1.08);
+    ctx.fillStyle = T.plate;
+    ctx.fill();
+  }
+
+  // Sockets
+  const choosing = game.selected >= 0 || !!game.drag;
+  for (let i = 0; i < L.cells.length; i++) {
+    const c = L.cells[i];
+    ctx.beginPath();
+    pathHex(ctx, c.x, c.y, L.s * 0.93);
+    ctx.fillStyle = T.socket;
+    ctx.fill();
+    ctx.strokeStyle = T.socketEdge;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    if (choosing && !disp.stacks[i].length && !disp.incoming[i]) {
+      ctx.beginPath();
+      pathHex(ctx, c.x, c.y, L.s * 0.93);
+      ctx.globalAlpha = 0.25 + 0.3 * pulse;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = T.targetEdge;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Drop target and hint target
+  const target = game.drag ? game.drag.target : -1;
+  const hintCell = game.hint && now - game.hint.t0 < 4000 ? game.hint.cell : -1;
+  for (const [cell, strong] of [[target, 1], [hintCell, pulse]]) {
+    if (cell < 0) continue;
+    const c = L.cells[cell];
+    ctx.beginPath();
+    pathHex(ctx, c.x, c.y, L.s * 0.93);
+    ctx.fillStyle = T.target;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = T.targetEdge;
+    ctx.globalAlpha = 0.5 + 0.5 * strong;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Stacks, back to front
+  for (const i of L.order) {
+    const st = disp.stacks[i];
+    if (!st.length) continue;
+    const c = L.cells[i];
+    let x = c.x;
+    let y = c.y;
+    const drop = disp.drops[i];
+    if (drop) {
+      const t = Math.min(1, (now - drop.t0) / drop.dur);
+      const e = easeOutCubic(t);
+      x += drop.dx * (1 - e);
+      y += drop.dy * (1 - e) - Math.sin(Math.PI * t) * drop.arc;
+      if (t >= 1) disp.drops[i] = null;
+    }
+    drawStack(ctx, x, y, L.r, L.th, st, { label: true, shadow: 1 });
+  }
+
+  // Animated pieces on top: flying tiles, pops, particles, numbers
+  drawEffects(ctx, now);
+
+  // Tray
+  drawTray(ctx, game, now, pulse);
+
+  // Stack being dragged: it glides to where it is drawn (see dragBase)
+  if (game.drag && game.drag.moved) {
+    const d = game.drag;
+    const st = disp.tray[d.slot];
+    if (st) {
+      const want = dragBase(d);
+      if (d.vx === undefined) {
+        d.vx = want.x;
+        d.vy = want.y;
+      }
+      d.vx += (want.x - d.vx) * 0.45;
+      d.vy += (want.y - d.vy) * 0.45;
+      drawStack(ctx, d.vx, d.vy, L.r, L.th, st, { shadow: 0.9 });
+    }
+  }
+
+  drawConfetti(ctx, now);
+}
+
+// The cell under the pointer is the target. A finger gets a small upward nudge,
+// because a touch registers a little below the point people aim at.
+function dragAim(d) {
+  return { x: d.x, y: d.y - (d.touch ? View.L.s * 0.2 : 0) };
+}
+
+// Where the dragged stack is drawn: over a free cell it sits right on that cell, so
+// what you see is where it lands. Elsewhere it follows the pointer; under a finger it
+// floats a little higher so the finger does not hide it.
+function dragBase(d) {
+  const L = View.L;
+  if (d.target >= 0) {
+    const c = L.cells[d.target];
+    return { x: c.x, y: c.y - L.s * 0.1 };
+  }
+  return { x: d.x, y: d.y + (d.touch ? -L.s * 0.9 : L.s * 0.3) };
+}
+
+function drawTray(ctx, game, now, pulse) {
+  const L = View.L;
+  const T = View.theme;
+  const disp = game.display;
+  const panelX = 14;
+  const panelW = View.w - 28;
+  roundRect(ctx, panelX, L.trayTop + 8, panelW, L.trayH - 16, 30);
+  ctx.fillStyle = T.trayPanel;
+  ctx.fill();
+  if (T.ambient === 'snow') drawSnowCap(ctx, panelX, L.trayTop + 8, panelW);
+  const hintSlot = game.hint && now - game.hint.t0 < 4000 ? game.hint.slot : -1;
+  for (let i = 0; i < 3; i++) {
+    const p = L.slots[i];
+    ctx.beginPath();
+    pathHex(ctx, p.x, p.y, L.ts * 1.22);
+    ctx.fillStyle = T.slotPlate;
+    ctx.fill();
+    if (i === game.selected || i === hintSlot) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = T.targetEdge;
+      ctx.globalAlpha = i === game.selected ? 1 : 0.4 + 0.6 * pulse;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    const st = disp.tray[i];
+    if (!st || (game.drag && game.drag.moved && game.drag.slot === i)) continue;
+    let y = p.y;
+    const deal = disp.deals[i];
+    if (deal) {
+      const t = Math.max(0, Math.min(1, (now - deal.t0) / deal.dur));
+      y += (1 - easeOutBack(t)) * (L.trayH + View.safe.bottom);
+      if (t >= 1) disp.deals[i] = null;
+    }
+    if (i === game.selected) y -= 12 + 3 * pulse;
+    drawStack(ctx, p.x, y, L.tr, L.tth, st, { shadow: 0.7 });
+  }
+}
+
+// Soft snow lying on the top edge of the tray panel (Christmas look).
+function drawSnowCap(ctx, x, y, w) {
+  const left = x + 26;
+  const right = x + w - 26;
+  const bumps = Math.max(6, Math.round((right - left) / 46));
+  const step = (right - left) / bumps;
+  ctx.beginPath();
+  ctx.moveTo(left, y + 4);
+  ctx.lineTo(right, y + 4);
+  for (let i = bumps; i > 0; i--) {
+    const x1 = left + (i - 1) * step;
+    const h = 6 + ((i * 5) % 4);
+    ctx.quadraticCurveTo(x1 + step / 2, y - h, x1, y + 1);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(244,249,255,0.9)';
+  ctx.fill();
+}
+
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function easeOutBack(t) { const c1 = 1.4; const c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+
+// ---- hit testing ----
+
+function hitSlot(x, y) {
+  const L = View.L;
+  if (!L || y < L.trayTop - 10) return -1;
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const d = Math.abs(x - L.slots[i].x);
+    if (d < L.spacing / 2 && d < bestD) { best = i; bestD = d; }
+  }
+  return best;
+}
+
+function nearestCell(x, y, maxDist) {
+  const L = View.L;
+  let best = -1;
+  let bestD = maxDist * maxDist;
+  for (let i = 0; i < L.cells.length; i++) {
+    const dx = L.cells[i].x - x;
+    const dy = (L.cells[i].y - y) / TILT;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+// ===== anim.js =====
+// Animation timeline and effects. The game logic finishes a move instantly; the
+// timeline then replays its events on the `display` copy of the board, tile by tile.
+
+const FLY_DUR = 300;
+const FLY_STAGGER = 70;
+const CLEAR_STAGGER = 45;
+const POP_DUR = 300;
+const EVENT_GAP = 90;
+
+const FX = {
+  timers: [],
+  flying: [],
+  pops: [],
+  particles: [],
+  floaters: [],
+  confetti: [],
+};
+
+function fxClear() {
+  FX.timers.length = 0;
+  FX.flying.length = 0;
+  FX.pops.length = 0;
+  FX.particles.length = 0;
+  FX.floaters.length = 0;
+}
+
+function fxBusy() {
+  return FX.timers.length > 0 || FX.flying.length > 0;
+}
+
+function fxActive() {
+  return fxBusy() || FX.pops.length || FX.particles.length || FX.floaters.length || FX.confetti.length;
+}
+
+function fxSchedule(at, fn) {
+  // Keep the list in time order; equal times run in the order they were added.
+  let i = FX.timers.length;
+  while (i > 0 && FX.timers[i - 1].at > at) i--;
+  FX.timers.splice(i, 0, { at, fn });
+}
+
+function fxUpdate(now) {
+  // Everything (flight starts, landings, pops) runs from one time-ordered list, so a
+  // late frame never runs a later step before an earlier one.
+  while (FX.timers.length && FX.timers[0].at <= now) {
+    const timer = FX.timers.shift();
+    timer.fn(timer.at);
+  }
+  if (FX.pops.length) FX.pops = FX.pops.filter((p) => now - p.t0 < p.dur);
+  if (FX.particles.length) FX.particles = FX.particles.filter((p) => now - p.t0 < p.life);
+  if (FX.floaters.length) FX.floaters = FX.floaters.filter((f) => now - f.t0 < f.dur);
+  if (FX.confetti.length) FX.confetti = FX.confetti.filter((c) => now - c.t0 < c.life);
+}
+
+// Replays resolve events. `hooks.onClear(count)` runs when a clear finishes.
+function playEvents(game, events, hooks, done) {
+  const disp = game.display;
+  let t = performance.now() + 40;
+  events.forEach((e, idx) => {
+    if (e.type === 'move') {
+      for (let k = 0; k < e.count; k++) {
+        fxSchedule(t + k * FLY_STAGGER, (at) => startFlight(disp, e, k, at, idx));
+      }
+      t += (e.count - 1) * FLY_STAGGER + FLY_DUR + EVENT_GAP;
+    } else {
+      for (let k = 0; k < e.count; k++) {
+        fxSchedule(t + k * CLEAR_STAGGER, (at) => popTile(disp, e, k, at));
+      }
+      const last = t + (e.count - 1) * CLEAR_STAGGER;
+      fxSchedule(last + 60, (at) => {
+        const c = View.L.cells[e.cell];
+        FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - View.L.s * 0.6, t0: at, dur: 1000 });
+        if (hooks && hooks.onClear) hooks.onClear(e.count);
+      });
+      t = last + POP_DUR + EVENT_GAP;
+    }
+  });
+  fxSchedule(t, () => done && done());
+}
+
+function startFlight(disp, e, k, at, idx) {
+  const L = View.L;
+  const src = disp.stacks[e.from];
+  const h0 = src.length;
+  if (h0) src.pop();
+  const h1 = disp.stacks[e.to].length + (disp.incoming[e.to] || 0);
+  disp.incoming[e.to] = (disp.incoming[e.to] || 0) + 1;
+  const p0 = L.cells[e.from];
+  const p1 = L.cells[e.to];
+  const f = {
+    color: e.color,
+    x0: p0.x,
+    y0: p0.y - h0 * L.th,
+    x1: p1.x,
+    y1: p1.y - (h1 + 1) * L.th,
+    t0: at,
+    dur: FLY_DUR,
+  };
+  f.arc = 22 + Math.hypot(f.x1 - f.x0, f.y1 - f.y0) * 0.3;
+  FX.flying.push(f);
+  fxSchedule(at + FLY_DUR, () => {
+    const i = FX.flying.indexOf(f);
+    if (i >= 0) FX.flying.splice(i, 1);
+    disp.stacks[e.to].push(e.color);
+    disp.incoming[e.to] = Math.max(0, (disp.incoming[e.to] || 0) - 1);
+    Sound.tick(k + idx);
+    if (k === 0) Haptics.light();
+  });
+}
+
+function popTile(disp, e, k, at) {
+  const L = View.L;
+  const st = disp.stacks[e.cell];
+  const n = st.length;
+  if (n) st.pop();
+  const c = L.cells[e.cell];
+  const y = c.y - n * L.th;
+  FX.pops.push({ color: e.color, x: c.x, y, t0: at, dur: POP_DUR });
+  const sparkle = View.theme.id === 'christmas' ? 2 : -1;
+  for (let i = 0; i < 4; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = 60 + Math.random() * 120;
+    FX.particles.push({
+      x: c.x + Math.cos(a) * L.r * 0.4,
+      y: y + Math.sin(a) * L.r * 0.3 * TILT,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v * 0.6 - 120,
+      t0: at,
+      life: 650 + Math.random() * 300,
+      color: i === 0 && sparkle >= 0 ? sparkle : e.color,
+      size: 2.5 + Math.random() * 3,
+    });
+  }
+  if (k === 0) {
+    Sound.clear();
+    Haptics.medium();
+  }
+}
+
+function drawEffects(ctx, now) {
+  const L = View.L;
+  const shades = View.shades;
+  for (const f of FX.flying) {
+    const t = Math.max(0, Math.min(1, (now - f.t0) / f.dur));
+    const e = easeInOutCubic(t);
+    const x = f.x0 + (f.x1 - f.x0) * e;
+    const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * t) * f.arc;
+    const k = Math.cos(Math.PI * t);
+    const shade = shades[f.color];
+    const thick = L.th * Math.max(0.25, Math.abs(k));
+    // edge first, then the face, so it reads as a flipping coin
+    drawFace(ctx, x, y + thick, L.r, { top: shade.side, under: shade.side }, Math.max(0.12, Math.abs(k)), true);
+    drawFace(ctx, x, y, L.r, shade, Math.abs(k) < 0.12 ? (k < 0 ? -0.12 : 0.12) : k);
+  }
+  for (const p of FX.pops) {
+    const t = (now - p.t0) / p.dur;
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    drawFace(ctx, p.x, p.y - t * 18, L.r * (1 + t * 0.35), shades[p.color]);
+    ctx.globalAlpha = 1;
+  }
+  for (const p of FX.particles) {
+    const t = (now - p.t0) / 1000;
+    const life = (now - p.t0) / p.life;
+    const x = p.x + p.vx * t;
+    const y = p.y + p.vy * t + 260 * t * t;
+    ctx.globalAlpha = Math.max(0, 1 - life);
+    ctx.fillStyle = shades[p.color] ? shades[p.color].light : '#FFF6C9';
+    ctx.beginPath();
+    ctx.arc(x, y, p.size * (1 - life * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const f of FX.floaters) {
+    const t = (now - f.t0) / f.dur;
+    ctx.globalAlpha = t < 0.7 ? 1 : Math.max(0, 1 - (t - 0.7) / 0.3);
+    ctx.font = `800 ${Math.round(L.s * 0.6)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const y = f.y - easeOutCubic(Math.min(1, t)) * 60;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = View.theme.dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.9)';
+    ctx.strokeText(f.text, f.x, y);
+    ctx.fillStyle = View.theme.floatText;
+    ctx.fillText(f.text, f.x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function launchConfetti(now) {
+  const n = 110;
+  const pal = View.theme.palette;
+  for (let i = 0; i < n; i++) {
+    FX.confetti.push({
+      x: Math.random() * View.w,
+      y: -20 - Math.random() * View.h * 0.4,
+      vx: (Math.random() - 0.5) * 80,
+      vy: 120 + Math.random() * 160,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 8,
+      w: 6 + Math.random() * 6,
+      h: 3 + Math.random() * 4,
+      color: pal[i % pal.length],
+      t0: now + Math.random() * 400,
+      life: 2800 + Math.random() * 900,
+    });
+  }
+}
+
+function drawConfetti(ctx, now) {
+  for (const c of FX.confetti) {
+    const t = (now - c.t0) / 1000;
+    if (t < 0) continue;
+    const x = c.x + c.vx * t + Math.sin(t * 3 + c.rot) * 18;
+    const y = c.y + c.vy * t + 40 * t * t;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(c.rot + c.vr * t);
+    ctx.scale(1, Math.cos(t * 6 + c.rot));
+    ctx.globalAlpha = Math.max(0, Math.min(1, (c.life / 1000 - t) / 0.6));
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---- Ambient layer (snow, fireflies) on its own canvas behind the board ----
+
+const Ambient = {
+  canvas: null,
+  ctx: null,
+  kind: 'none',
+  items: [],
+  last: 0,
+  running: false,
+  glow: null,
+};
+
+function initAmbient(canvas) {
+  Ambient.canvas = canvas;
+  Ambient.ctx = canvas.getContext('2d');
+}
+
+function setAmbient(kind) {
+  Ambient.kind = kind;
+  Ambient.items = [];
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (kind === 'snow') {
+    const n = Math.round(Math.min(90, (w * h) / 6000));
+    for (let i = 0; i < n; i++) {
+      const depth = Math.random();
+      Ambient.items.push({ x: Math.random() * w, y: Math.random() * h, r: 0.8 + depth * 2.4, vy: 14 + depth * 34, ph: Math.random() * 6.28, a: 0.35 + depth * 0.55 });
+    }
+  } else if (kind === 'fireflies') {
+    for (let i = 0; i < 16; i++) {
+      Ambient.items.push({ x: Math.random() * w, y: Math.random() * h, ph: Math.random() * 6.28, sp: 0.2 + Math.random() * 0.5, r: 1.5 + Math.random() * 2 });
+    }
+  }
+  resizeAmbient();
+  if (kind !== 'none' && !Ambient.running) {
+    Ambient.running = true;
+    requestAnimationFrame(ambientLoop);
+  }
+}
+
+function resizeAmbient() {
+  if (!Ambient.canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  Ambient.canvas.width = Math.round(window.innerWidth * dpr);
+  Ambient.canvas.height = Math.round(window.innerHeight * dpr);
+  Ambient.canvas.style.width = window.innerWidth + 'px';
+  Ambient.canvas.style.height = window.innerHeight + 'px';
+  Ambient.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (Ambient.kind === 'none') Ambient.ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+}
+
+function ambientLoop(now) {
+  if (Ambient.kind === 'none') {
+    Ambient.running = false;
+    Ambient.ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    return;
+  }
+  requestAnimationFrame(ambientLoop);
+  if (now - Ambient.last < 33 || document.hidden) return; // ~30 fps is plenty
+  const dt = Math.min(0.1, (now - (Ambient.last || now)) / 1000);
+  Ambient.last = now;
+  const ctx = Ambient.ctx;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  ctx.clearRect(0, 0, w, h);
+  if (Ambient.kind === 'snow') {
+    ctx.fillStyle = '#FFFFFF';
+    for (const f of Ambient.items) {
+      f.y += f.vy * dt;
+      f.ph += dt * 0.8;
+      if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+      ctx.globalAlpha = f.a;
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(f.ph) * 12, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (Ambient.kind === 'fireflies') {
+    for (const f of Ambient.items) {
+      f.ph += dt * f.sp;
+      f.x += Math.cos(f.ph * 1.3) * 8 * dt;
+      f.y += Math.sin(f.ph) * 8 * dt - 3 * dt;
+      if (f.y < -10) f.y = h + 10;
+      const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(f.ph * 3));
+      ctx.globalAlpha = a * 0.35;
+      ctx.fillStyle = '#FFE9A8';
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ===== ui.js =====
+// HTML interface: icons, home screen art, HUD, coach marks, sheets (win, board full,
+// settings, greeting card, gifts).
+
+const $ = (sel) => document.querySelector(sel);
+const fmt = (v) => Math.round(v * 10) / 10;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  hint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.6"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2.6"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4.2" rx="1"/><path d="M5 12.2V20h14v-7.8"/><path d="M12 8v12"/><path d="M12 8S10.4 3.6 7.9 4.3 7.5 8 12 8z"/><path d="M12 8s1.6-4.4 4.1-3.7S16.5 8 12 8z"/></svg>',
+};
+
+// ---------- art: logo, garden, tree ----------
+
+function hexPoints(cx, cy, r, flat) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i + (flat ? 0 : Math.PI / 6);
+    pts.push(fmt(cx + r * Math.cos(a)) + ',' + fmt(cy + r * Math.sin(a)));
+  }
+  return pts.join(' ');
+}
+
+function logoSVG(theme) {
+  const p = theme.palette;
+  const order = [0, 1, 3, 4, 5, 6];
+  let s = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">';
+  const petals = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI / 2;
+    petals.push({ x: 50 + Math.cos(a) * 27, y: 50 + Math.sin(a) * 27, c: p[order[i] % p.length] });
+  }
+  petals.sort((a, b) => a.y - b.y);
+  for (const h of petals) {
+    s += `<polygon points="${hexPoints(h.x, h.y + 3.5, 14.5, false)}" fill="${h.c}" opacity=".55"/>`;
+    s += `<polygon points="${hexPoints(h.x, h.y, 14.5, false)}" fill="${h.c}"/>`;
+  }
+  s += `<polygon points="${hexPoints(50, 53.5, 15, false)}" fill="#C99A12" opacity=".5"/>`;
+  s += `<polygon points="${hexPoints(50, 50, 15, false)}" fill="${p[2]}"/>`;
+  s += `<circle cx="50" cy="50" r="5.5" fill="#FFFFFF" opacity=".85"/>`;
+  s += '</svg>';
+  return s;
+}
+
+function flowerSVG(f, color, grow) {
+  const sc = 0.72 + ((f.y - 110) / 62) * 0.55;
+  const hx = f.x + f.lean * sc;
+  const hy = f.y - f.h * sc;
+  const pr = 7.2 * sc;
+  let g = `<g${grow ? ' class="grow"' : ''}>`;
+  g += `<path d="M${fmt(f.x)} ${fmt(f.y)} Q ${fmt(f.x + f.lean * sc * 0.2)} ${fmt((f.y + hy) / 2)} ${fmt(hx)} ${fmt(hy)}" stroke="#3E9B5A" stroke-width="${fmt(2.3 * sc)}" fill="none" stroke-linecap="round"/>`;
+  const lx = f.x + 4.5 * sc;
+  const ly = f.y - f.h * sc * 0.38;
+  g += `<ellipse cx="${fmt(lx)}" cy="${fmt(ly)}" rx="${fmt(5.2 * sc)}" ry="${fmt(2.3 * sc)}" fill="#52B46E" transform="rotate(-32 ${fmt(lx)} ${fmt(ly)})"/>`;
+  for (let i = 0; i < f.petals; i++) {
+    const a = f.rot + (i * 360) / f.petals;
+    g += `<ellipse cx="${fmt(hx)}" cy="${fmt(hy - pr * 0.85)}" rx="${fmt(pr * 0.55)}" ry="${fmt(pr * 0.92)}" fill="${color}" transform="rotate(${fmt(a)} ${fmt(hx)} ${fmt(hy)})"/>`;
+  }
+  g += `<circle cx="${fmt(hx)}" cy="${fmt(hy)}" r="${fmt(pr * 0.5)}" fill="#FFE27A"/>`;
+  g += '</g>';
+  return g;
+}
+
+function gardenSVG(count, theme, growNewest) {
+  const dark = theme.dark;
+  const rng = makeRng(20261224);
+  const slots = [];
+  for (let i = 0; i < 64; i++) {
+    slots.push({
+      x: 16 + rng.next() * 308,
+      y: 112 + rng.next() * 60,
+      h: 22 + rng.next() * 20,
+      lean: (rng.next() - 0.5) * 8,
+      petals: 5 + rng.int(0, 2),
+      c: i % theme.palette.length,
+      rot: rng.next() * 72,
+    });
+  }
+  const shown = slots.slice(0, Math.min(count, slots.length));
+  const newest = shown[shown.length - 1];
+  const sky = dark ? ['#2B2558', '#3C3170'] : ['#E4F1FF', '#FFF3E6'];
+  let s = '<svg viewBox="0 0 340 180" xmlns="http://www.w3.org/2000/svg">';
+  s += `<defs><linearGradient id="gsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>`;
+  s += '<rect width="340" height="180" fill="url(#gsky)"/>';
+  s += dark ? '<circle cx="286" cy="38" r="15" fill="#FFF3C4" opacity=".9"/>' : '<circle cx="286" cy="40" r="19" fill="#FFD66B" opacity=".9"/>';
+  s += `<path d="M0 112 Q 90 84 180 102 T 340 94 V180 H0Z" fill="${dark ? '#2C5847' : '#A5DCA6'}"/>`;
+  s += `<path d="M0 140 Q 110 114 220 134 T 340 130 V180 H0Z" fill="${dark ? '#1E4234' : '#83C98F'}"/>`;
+  shown.slice().sort((a, b) => a.y - b.y).forEach((f) => {
+    s += flowerSVG(f, theme.palette[f.c], growNewest && f === newest);
+  });
+  if (!count) {
+    for (let i = 0; i < 9; i++) {
+      const x = 30 + i * 35;
+      s += `<path d="M${x} 158 q 3 -10 6 0 q 3 -12 6 0" stroke="${dark ? '#3E7A5F' : '#5DB874'}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    }
+  }
+  s += '</svg>';
+  return s;
+}
+
+function treeSlots() {
+  // Points inside the three tiers of the tree, in a fixed shuffled order.
+  const tiers = [
+    { top: 30, base: 82, half: 38 },
+    { top: 60, base: 128, half: 58 },
+    { top: 94, base: 174, half: 80 },
+  ];
+  const pts = [];
+  for (const tier of tiers) {
+    for (let y = tier.top + 20; y <= tier.base - 7; y += 13) {
+      const halfAt = ((y - tier.top) / (tier.base - tier.top)) * tier.half - 9;
+      const n = Math.max(1, Math.floor((halfAt * 2) / 18) + 1);
+      for (let i = 0; i < n; i++) {
+        const x = n === 1 ? 170 : 170 - halfAt + (i * (halfAt * 2)) / (n - 1);
+        pts.push({ x, y: y + ((i % 2) ? 3 : -2) });
+      }
+    }
+  }
+  const rng = makeRng(1224);
+  for (let i = pts.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    [pts[i], pts[j]] = [pts[j], pts[i]];
+  }
+  return pts;
+}
+
+function treeSVG(count, theme, growNewest) {
+  const slots = treeSlots();
+  const shown = Math.min(count, slots.length);
+  let s = '<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg">';
+  s += '<defs><linearGradient id="tsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E2443"/><stop offset="1" stop-color="#1D4669"/></linearGradient>';
+  s += '<radialGradient id="tglow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFE9A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFE9A0" stop-opacity="0"/></radialGradient></defs>';
+  s += '<rect width="340" height="200" fill="url(#tsky)"/>';
+  const rng = makeRng(77);
+  for (let i = 0; i < 26; i++) {
+    s += `<circle cx="${fmt(rng.next() * 340)}" cy="${fmt(rng.next() * 120)}" r="${fmt(0.6 + rng.next() * 1.2)}" fill="#FFFFFF" opacity="${fmt(0.4 + rng.next() * 0.5)}"/>`;
+  }
+  s += '<ellipse cx="170" cy="196" rx="200" ry="26" fill="#EAF2FB"/>';
+  s += '<rect x="160" y="168" width="20" height="20" rx="3" fill="#7A4B2A"/>';
+  const tiers = [[30, 82, 38], [60, 128, 58], [94, 174, 80]];
+  for (const [top, base, half] of tiers) {
+    s += `<path d="M170 ${top} L ${170 + half} ${base} Q 170 ${base + 8} ${170 - half} ${base} Z" fill="#1E7A4C"/>`;
+    s += `<path d="M170 ${top} L ${170 - half} ${base} Q ${170 - half / 2} ${base + 6} 170 ${base + 5} Z" fill="#2A9259"/>`;
+    s += `<path d="M${170 - half} ${base} Q 170 ${base + 8} ${170 + half} ${base} Q 170 ${base + 2} ${170 - half} ${base}Z" fill="#F4FAFF" opacity=".9"/>`;
+  }
+  // After every ornament spot is taken, further levels add little lights between them.
+  const lights = Math.min(Math.max(0, count - slots.length), slots.length);
+  for (let i = 0; i < lights; i++) {
+    const o = slots[i];
+    s += `<circle cx="${fmt(o.x + 9)}" cy="${fmt(o.y + 5)}" r="4.5" fill="#FFE9A0" opacity=".35"/><circle cx="${fmt(o.x + 9)}" cy="${fmt(o.y + 5)}" r="2" fill="#FFF6D0"/>`;
+  }
+  for (let i = 0; i < shown; i++) {
+    const o = slots[i];
+    const c = theme.palette[i % 6];
+    const cls = growNewest && i === shown - 1 ? ' class="pop-in"' : '';
+    s += `<g${cls}><rect x="${fmt(o.x - 1.8)}" y="${fmt(o.y - 8.7)}" width="3.6" height="2.8" rx=".7" fill="#D9C27A"/>`;
+    s += `<circle cx="${fmt(o.x)}" cy="${fmt(o.y)}" r="6.4" fill="${c}"/>`;
+    s += `<circle cx="${fmt(o.x - 2.3)}" cy="${fmt(o.y - 2.4)}" r="2" fill="#FFFFFF" opacity=".75"/></g>`;
+  }
+  const lit = count > 0;
+  if (lit) s += '<circle cx="170" cy="26" r="22" fill="url(#tglow)"/>';
+  const star = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? 5.2 : 12;
+    star.push(fmt(170 + Math.cos(a) * r) + ',' + fmt(27 + Math.sin(a) * r));
+  }
+  s += `<polygon points="${star.join(' ')}" fill="${lit ? '#FFD24D' : 'none'}" stroke="${lit ? '#F4B400' : '#9FB3CC'}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  s += '</svg>';
+  return s;
+}
+
+function progressArt(count, theme, growNewest) {
+  return theme.progress === 'tree' ? treeSVG(count, theme, growNewest) : gardenSVG(count, theme, growNewest);
+}
+
+function progressCaption(count, theme) {
+  if (theme.progress === 'tree') {
+    return count === 0 ? t('treeEmpty') : count === 1 ? t('treeOne') : t('treeMany', { n: count });
+  }
+  return count === 0 ? t('gardenEmpty') : count === 1 ? t('gardenOne') : t('gardenMany', { n: count });
+}
+
+function miniProgressIcon(theme) {
+  if (theme.progress === 'tree') {
+    return `<svg viewBox="0 0 34 34"><circle cx="17" cy="19" r="11" fill="${theme.palette[0]}"/><rect x="14.5" y="5" width="5" height="4" rx="1" fill="#D9C27A"/><circle cx="13" cy="15" r="3.2" fill="#fff" opacity=".7"/></svg>`;
+  }
+  const c = theme.palette[5];
+  let s = '<svg viewBox="0 0 34 34">';
+  for (let i = 0; i < 5; i++) s += `<ellipse cx="17" cy="9" rx="5" ry="8" fill="${c}" transform="rotate(${i * 72} 17 17)"/>`;
+  return s + '<circle cx="17" cy="17" r="5" fill="#FFE27A"/></svg>';
+}
+
+function giftBoxSVG() {
+  return `<svg class="giftbox wiggle" id="giftbox" viewBox="0 0 200 200" role="img" aria-label="${esc(t('giftTitle'))}">
+    <ellipse cx="100" cy="186" rx="70" ry="9" fill="rgba(0,0,0,.12)"/>
+    <g class="body">
+      <rect x="38" y="92" width="124" height="92" rx="12" fill="var(--accent)"/>
+      <rect x="38" y="92" width="124" height="14" fill="rgba(0,0,0,.14)"/>
+      <rect x="91" y="92" width="18" height="92" fill="var(--accent-2)"/>
+    </g>
+    <g class="lid">
+      <path d="M100 72 C 80 34, 46 50, 70 72 Z" fill="var(--accent-2)"/>
+      <path d="M100 72 C 120 34, 154 50, 130 72 Z" fill="var(--accent-2)"/>
+      <rect x="30" y="70" width="140" height="28" rx="9" fill="var(--accent)"/>
+      <rect x="30" y="70" width="140" height="28" rx="9" fill="rgba(255,255,255,.14)"/>
+      <rect x="91" y="70" width="18" height="28" fill="var(--accent-2)"/>
+      <circle cx="100" cy="71" r="9" fill="var(--accent-2)"/>
+    </g>
+  </svg>`;
+}
+
+// ---------- small helpers ----------
+
+function setIcons() {
+  $('#btn-home').innerHTML = ICONS.home;
+  $('#btn-undo').innerHTML = ICONS.undo;
+  $('#btn-hint').innerHTML = ICONS.hint;
+  $('#btn-settings').innerHTML = ICONS.settings;
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+let coachTimer = 0;
+function coach(text, ms) {
+  const el = $('#coach');
+  clearTimeout(coachTimer);
+  if (!text) {
+    el.classList.remove('show');
+    return;
+  }
+  el.textContent = text;
+  const L = View.L;
+  el.style.top = (L ? L.boardTop + 4 : 120) + 'px';
+  el.classList.add('show');
+  if (ms) coachTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+let dotTimer = 0;
+function showTouchDot(slot, cell, ms) {
+  const L = View.L;
+  const dot = $('#touch-dot');
+  if (!L || slot < 0 || cell < 0) return;
+  const a = L.slots[slot];
+  const b = L.cells[cell];
+  dot.style.setProperty('--x0', a.x + 'px');
+  dot.style.setProperty('--y0', (a.y - L.tth * 2) + 'px');
+  dot.style.setProperty('--x1', b.x + 'px');
+  dot.style.setProperty('--y1', b.y + 'px');
+  dot.hidden = false;
+  dot.classList.remove('run');
+  void dot.offsetWidth;
+  dot.classList.add('run');
+  clearTimeout(dotTimer);
+  if (ms) dotTimer = setTimeout(hideTouchDot, ms);
+}
+
+function hideTouchDot() {
+  clearTimeout(dotTimer);
+  const dot = $('#touch-dot');
+  dot.classList.remove('run');
+  dot.hidden = true;
+}
+
+// ---------- sheets ----------
+
+const Modal = {
+  kind: '',
+  handlers: {},
+  dismissable: false,
+  urls: [],
+  open(html, handlers, opts) {
+    const modal = $('#modal');
+    const sheet = $('#sheet');
+    const keep = opts && opts.keepScroll && Modal.isOpen() ? sheet.scrollTop : 0;
+    sheet.innerHTML = html;
+    sheet.className = 'sheet' + (opts && opts.cls ? ' ' + opts.cls : '');
+    sheet.scrollTop = keep;
+    Modal.kind = (opts && opts.kind) || '';
+    Modal.handlers = handlers || {};
+    Modal.dismissable = !!(opts && opts.dismissable);
+    modal.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('open')));
+  },
+  close() {
+    const modal = $('#modal');
+    modal.classList.remove('open');
+    Modal.handlers = {};
+    Modal.kind = '';
+    setTimeout(() => {
+      if (!modal.classList.contains('open')) {
+        modal.hidden = true;
+        $('#sheet').innerHTML = '';
+        Modal.revoke();
+      }
+    }, 280);
+  },
+  isOpen() {
+    return !$('#modal').hidden && $('#modal').classList.contains('open');
+  },
+  url(blob) {
+    const u = URL.createObjectURL(blob);
+    Modal.urls.push(u);
+    return u;
+  },
+  revoke() {
+    for (const u of Modal.urls) URL.revokeObjectURL(u);
+    Modal.urls = [];
+  },
+};
+
+function initModal() {
+  $('#sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    const fn = Modal.handlers[b.dataset.action];
+    if (fn) {
+      Sound.tap();
+      fn(b, e);
+    }
+  });
+  $('#modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal' && Modal.dismissable) Modal.close();
+  });
+}
+
+function winSheet(level, gift, theme) {
+  const praise = t('praise');
+  const title = praise[(level - 1) % praise.length];
+  const reward = theme.progress === 'tree' ? t('ornamentAdded') : t('flowerPlanted');
+  return `
+    <h2>${esc(title)}</h2>
+    <p>${esc(t('levelDone', { n: level }))}</p>
+    <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
+    ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
+    <button class="btn secondary" data-action="home">${esc(t('home'))}</button>`;
+}
+
+function fullSheet(canUndo) {
+  return `
+    <div class="big-emoji">🧩</div>
+    <h2>${esc(t('full'))}</h2>
+    <p>${esc(t('fullSub'))}</p>
+    ${canUndo ? `<button class="btn primary" data-action="undo">${esc(t('undo'))}</button>` : ''}
+    <button class="btn ${canUndo ? 'secondary' : 'primary'}" data-action="retry">${esc(t('retry'))}</button>`;
+}
+
+function greetingSheet() {
+  return `
+    <div class="big-emoji">🎄</div>
+    <h2>${esc(GIFT.greetingTitle)}</h2>
+    <p>${esc(GIFT.greetingText)}</p>
+    <p class="sign">${esc(GIFT.signature)}</p>
+    <button class="btn primary" data-action="ok">${esc(t('letsGo'))}</button>`;
+}
+
+function giftClosedSheet() {
+  return `
+    <h2>${esc(t('giftTitle'))}</h2>
+    <button class="gift-tap" data-action="open" style="border:0;background:none;padding:0;width:100%">${giftBoxSVG()}</button>
+    <p>${esc(t('tapToOpen'))}</p>`;
+}
+
+function giftOpenHtml(message, photoUrl) {
+  return `
+    <div class="gift-content">
+      ${photoUrl ? `<img class="gift-photo" src="${photoUrl}" alt="">` : '<div class="big-emoji">💝</div>'}
+      ${message ? `<p class="gift-msg">${esc(message)}</p>` : ''}
+      <p class="gift-sign">${esc(GIFT.signature)}</p>
+    </div>`;
+}
+
+function settingsSheet(save, photoCount) {
+  const s = save.settings;
+  const looks = THEME_ORDER.map((id) => {
+    const th = THEMES[id];
+    const dots = th.palette.slice(0, 3).map((c) => `<i style="background:${c}"></i>`).join('');
+    const active = (s.theme || defaultThemeId()) === id;
+    return `<button class="look" data-action="look" data-id="${id}" aria-pressed="${active}"><span class="sw" style="background:${th.css['--bg']}"><span>${dots}</span></span>${esc(t('looks.' + id))}</button>`;
+  }).join('');
+  const lang = s.lang || 'auto';
+  const langBtn = (id, label) => `<button data-action="lang" data-id="${id}" aria-pressed="${lang === id}">${esc(label)}</button>`;
+  return `
+    <h2>${esc(t('settings'))}</h2>
+    <div class="set-row"><span>${esc(t('sound'))}</span><button class="switch" role="switch" data-action="sound" aria-checked="${s.sound}"></button></div>
+    <div class="set-row"><span>${esc(t('haptics'))}</span><button class="switch" role="switch" data-action="haptics" aria-checked="${s.haptics}"></button></div>
+    <h3>${esc(t('look'))}</h3>
+    <div class="looks">${looks}</div>
+    <h3>${esc(t('language'))}</h3>
+    <div class="seg">${langBtn('auto', t('auto'))}${langBtn('de', 'Deutsch')}${langBtn('en', 'English')}</div>
+    <h3>${esc(t('photos'))}</h3>
+    <p class="note" style="text-align:left">${esc(photoCount ? t('photosCount', { n: photoCount }) : t('photosNone'))}. ${esc(t('photosNote'))}</p>
+    <div class="btn-row">
+      <button class="btn small secondary" data-action="addPhotos">${esc(t('addPhotos'))}</button>
+      ${photoCount ? `<button class="btn small secondary" data-action="removePhotos">${esc(t('removePhotos'))}</button>` : ''}
+    </div>
+    <h3></h3>
+    <button class="btn small secondary" data-action="restart">${esc(t('restart'))}</button>
+    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+}
+
+function confirmSheet(question) {
+  return `
+    <h2 style="font-size:26px">${esc(question)}</h2>
+    <div class="btn-row">
+      <button class="btn secondary" data-action="no">${esc(t('no'))}</button>
+      <button class="btn primary" data-action="yes">${esc(t('yes'))}</button>
+    </div>`;
+}
+
+function albumSheet(opened, photoUrls) {
+  let items = `<button class="album-item" data-action="greeting"><span class="thumb">🎄</span><span>${esc(t('greetingCard'))}</span></button>`;
+  for (let k = 1; k <= opened; k++) {
+    const level = k * GIFT.everyLevels;
+    const msg = giftMessage(k, level);
+    const thumb = photoUrls[k - 1] ? `<img src="${photoUrls[k - 1]}" alt="">` : '<span class="thumb">💝</span>';
+    items += `<button class="album-item" data-action="show" data-k="${k}">${thumb}<span><b>${esc(t('giftN', { n: k }))}</b><br>${esc(msg)}</span></button>`;
+  }
+  const next = (opened + 1) * GIFT.everyLevels;
+  const hasMore = opened < Math.max(GIFT.messages.length, photoUrls.length);
+  return `
+    <h2>${esc(t('gifts'))}</h2>
+    <div class="album">${items}</div>
+    ${hasMore ? `<p class="note">${esc(opened ? t('nextGift', { n: next }) : t('noGifts', { n: next }))}</p>` : ''}
+    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+}
+
+// ===== game.js =====
+// Game flow: screens, placing stacks, undo, hint, win and full board, tutorial,
+// settings, gifts. Touch input for the board lives here too.
+
+const App = {
+  save: null,
+  screen: 'home',
+  theme: null,
+  photoCount: 0,
+  reloadPending: false,
+};
+
+const Play = {
+  g: null,
+  display: null,
+  selected: -1,
+  drag: null,
+  hint: null,
+  history: [],
+  busy: false,
+  state: 'idle',
+  tut: null,
+};
+
+// ---------- state helpers ----------
+
+function makeDisplay(g) {
+  return {
+    stacks: cloneStacks(g.stacks),
+    tray: g.tray.map((s) => (s ? s.slice() : null)),
+    drops: g.stacks.map(() => null),
+    deals: [null, null, null],
+    incoming: g.stacks.map(() => 0),
+    cleared: g.cleared,
+  };
+}
+
+function snapshot() {
+  const g = Play.g;
+  return { stacks: cloneStacks(g.stacks), tray: g.tray.map((s) => (s ? s.slice() : null)), cleared: g.cleared, rng: g.rng.state };
+}
+
+function serializeGame() {
+  const g = Play.g;
+  return {
+    level: g.level,
+    attempt: g.attempt,
+    stacks: g.stacks,
+    tray: g.tray,
+    cleared: g.cleared,
+    rng: g.rng.state,
+    history: Play.history.slice(-30),
+  };
+}
+
+function restoreGame(data) {
+  try {
+    const p = levelParams(data.level);
+    const board = buildBoard(p.shape);
+    if (!Array.isArray(data.stacks) || data.stacks.length !== board.cells.length) return null;
+    if (!Array.isArray(data.tray) || data.tray.length !== 3) return null;
+    const rng = makeRng(0);
+    rng.state = data.rng;
+    return {
+      level: data.level,
+      attempt: data.attempt || 0,
+      params: p,
+      board,
+      stacks: data.stacks.map((s) => s.slice()),
+      tray: data.tray.map((s) => (s ? s.slice() : null)),
+      cleared: data.cleared || 0,
+      rng,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveNow() {
+  const s = App.save;
+  if (Play.g && (Play.state === 'play' || Play.state === 'full')) s.game = serializeGame();
+  writeSave(s);
+}
+
+function refreshPhotoCount() {
+  return Photos.list().then((list) => {
+    App.photoCount = list.length;
+    return list.length;
+  });
+}
+
+// ---------- theme and language ----------
+
+function applyTheme() {
+  const id = App.save.settings.theme || defaultThemeId();
+  const th = THEMES[id] || THEMES.meadow;
+  App.theme = th;
+  const root = document.documentElement.style;
+  for (const [k, v] of Object.entries(th.css)) root.setProperty(k, v);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', th.css['--theme-color']);
+  setViewTheme(th);
+  setAmbient(th.ambient);
+  if (App.screen === 'game' && Play.g) layoutGame();
+  renderHome();
+  View.dirty = true;
+}
+
+function refreshTexts() {
+  $('#btn-home').setAttribute('aria-label', t('home'));
+  $('#btn-undo').setAttribute('aria-label', t('undo'));
+  $('#btn-hint').setAttribute('aria-label', t('hint'));
+  $('#btn-settings').setAttribute('aria-label', t('settings'));
+  $('#btn-gifts').setAttribute('aria-label', t('gifts'));
+  renderHome();
+  updateHud();
+}
+
+// ---------- screens ----------
+
+function renderHome() {
+  const s = App.save;
+  const th = App.theme;
+  if (!th) return;
+  const done = Math.max(0, s.level - 1);
+  $('#logo').innerHTML = logoSVG(th);
+  $('#art').innerHTML = progressArt(done, th, s.newFlower && App.screen === 'home');
+  $('#art-caption').textContent = progressCaption(done, th);
+  $('#play-label').textContent = t('play');
+  $('#play-level').textContent = t('level') + ' ' + s.level;
+  const gifts = $('#btn-gifts');
+  gifts.hidden = !GIFT.enabled;
+  gifts.innerHTML = ICONS.gift + (s.giftsOpened ? `<span>${s.giftsOpened}</span>` : '');
+}
+
+function showHome() {
+  if (App.reloadPending) {
+    saveNow();
+    location.reload();
+    return;
+  }
+  App.screen = 'home';
+  fxClear();
+  FX.confetti.length = 0;
+  Play.busy = false;
+  Play.drag = null;
+  Play.selected = -1;
+  hideTouchDot();
+  coach('');
+  $('#hud').hidden = true;
+  const home = $('#home');
+  home.hidden = false;
+  home.classList.add('leaving');
+  requestAnimationFrame(() => requestAnimationFrame(() => home.classList.remove('leaving')));
+  renderHome();
+  if (App.save.newFlower) {
+    App.save.newFlower = false;
+    writeSave(App.save);
+  }
+  View.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  View.ctx.clearRect(0, 0, View.canvas.width, View.canvas.height);
+}
+
+function layoutGame() {
+  readSafeArea();
+  resizeCanvas();
+  computeLayout(Play.g.board, $('#hud').getBoundingClientRect().bottom);
+  View.dirty = true;
+}
+
+function enterGame() {
+  App.screen = 'game';
+  const home = $('#home');
+  home.classList.add('leaving');
+  setTimeout(() => { if (App.screen === 'game') home.hidden = true; }, 350);
+  $('#hud').hidden = false;
+  fxClear();
+  Play.display = makeDisplay(Play.g);
+  Play.selected = -1;
+  Play.drag = null;
+  Play.hint = null;
+  Play.busy = false;
+  layoutGame();
+  updateHud();
+  dealIn(true);
+  if (Play.state === 'play') setTimeout(checkEnd, 500);
+}
+
+function startLevel(level) {
+  const s = App.save;
+  Play.g = newGame(level, s.attempts[level] || 0);
+  Play.history = [];
+  Play.state = 'play';
+  Play.tut = level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
+  s.game = serializeGame();
+  writeSave(s);
+  enterGame();
+  if (Play.tut) setTimeout(startTutorial, 700);
+}
+
+function continueGame() {
+  const s = App.save;
+  if (s.game && s.game.level === s.level) {
+    const g = restoreGame(s.game);
+    if (g) {
+      Play.g = g;
+      Play.history = Array.isArray(s.game.history) ? s.game.history : [];
+      Play.state = 'play';
+      Play.tut = s.level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
+      enterGame();
+      if (Play.tut && !Play.history.length) setTimeout(startTutorial, 700);
+      return;
+    }
+  }
+  startLevel(s.level);
+}
+
+function restartLevel() {
+  const s = App.save;
+  s.attempts[s.level] = (s.attempts[s.level] || 0) + 1;
+  s.game = null;
+  startLevel(s.level);
+}
+
+function updateHud() {
+  if (!Play.g) return;
+  const goal = Play.g.params.goal;
+  const shown = Play.display ? Play.display.cleared : Play.g.cleared;
+  $('#hud-level').textContent = t('level') + ' ' + Play.g.level;
+  $('#progress-fill').style.width = Math.min(100, (100 * shown) / goal) + '%';
+  $('#progress-text').textContent = Math.min(shown, goal) + ' / ' + goal;
+  $('#btn-undo').disabled = !Play.history.length;
+}
+
+function dealIn(initial) {
+  const now = performance.now();
+  const disp = Play.display;
+  disp.tray = Play.g.tray.map((s) => (s ? s.slice() : null));
+  for (let i = 0; i < 3; i++) {
+    disp.deals[i] = disp.tray[i] ? { t0: now + (initial ? 200 : 0) + i * 90, dur: 480 } : null;
+  }
+  Sound.deal();
+  View.dirty = true;
+}
+
+// ---------- playing ----------
+
+function place(slot, cell, from) {
+  const g = Play.g;
+  if (Play.busy || Play.state !== 'play' || !g.tray[slot] || !g.stacks[cell] || g.stacks[cell].length) return false;
+  Play.history.push(snapshot());
+  if (Play.history.length > 50) Play.history.shift();
+  Play.selected = -1;
+  Play.hint = null;
+  hideTouchDot();
+
+  const L = View.L;
+  const c = L.cells[cell];
+  const start = from === 'tap' ? { x: L.slots[slot].x, y: L.slots[slot].y } : from;
+  const res = applyMove(g, slot, cell);
+  Play.lastCell = cell;
+  const disp = Play.display;
+  disp.tray[slot] = null;
+  disp.stacks[cell] = res.stack.slice();
+  const dur = from === 'tap' ? 320 : 150;
+  disp.drops[cell] = { t0: performance.now(), dur, dx: start.x - c.x, dy: start.y - c.y, arc: from === 'tap' ? 46 : 0 };
+  Sound.drop();
+  Haptics.light();
+  Play.busy = true;
+  App.save.stats.tiles += res.cleared;
+  saveNow();
+  updateHud();
+
+  if (Play.tut) {
+    coach('');
+    if (!Play.tut.merged && res.events.some((e) => e.type === 'move')) {
+      Play.tut.merged = true;
+      setTimeout(() => coach(t('tut2'), 2800), dur);
+    }
+  }
+  fxSchedule(performance.now() + dur, () => {
+    playEvents(Play, res.events, { onClear: onClearShown }, () => finishMove(res));
+  });
+  View.dirty = true;
+  return true;
+}
+
+function onClearShown(n) {
+  Play.display.cleared += n;
+  updateHud();
+  if (Play.tut && !Play.tut.cleared) {
+    Play.tut.cleared = true;
+    coach(t('tut3'), 2600);
+    setTimeout(() => { if (Play.tut && App.screen === 'game') coach(t('tut4', { n: Play.g.params.goal }), 3800); }, 2800);
+  }
+}
+
+function finishMove(res) {
+  const g = Play.g;
+  const disp = Play.display;
+  disp.stacks = cloneStacks(g.stacks);
+  disp.incoming = g.stacks.map(() => 0);
+  disp.cleared = g.cleared;
+  if (res.dealt) dealIn(false);
+  Play.busy = false;
+  updateHud();
+  View.dirty = true;
+  checkEnd();
+}
+
+function checkEnd() {
+  if (Play.state !== 'play' || Play.busy || App.screen !== 'game') return;
+  if (Play.g.cleared >= Play.g.params.goal) onWin();
+  else if (boardIsFull(Play.g.stacks)) onFull();
+}
+
+function onWin() {
+  const s = App.save;
+  const level = Play.g.level;
+  Play.state = 'won';
+  s.stats.wins++;
+  s.level = level + 1;
+  s.game = null;
+  s.newFlower = true;
+  delete s.attempts[level];
+  if (level === 1) s.tutorialDone = true;
+  Play.tut = null;
+  const k = giftForLevel(level, App.photoCount);
+  const giftDue = k > s.giftsOpened ? k : 0;
+  writeSave(s);
+  Sound.win();
+  Haptics.heavy();
+  launchConfetti(performance.now());
+  coach('');
+  setTimeout(() => {
+    if (App.screen !== 'game') return;
+    Modal.open(winSheet(level, giftDue, App.theme), {
+      next: () => { Modal.close(); startLevel(App.save.level); },
+      home: () => { Modal.close(); showHome(); },
+      gift: () => openGift(giftDue, level, true),
+    }, { kind: 'win' });
+  }, 1000);
+}
+
+function onFull() {
+  Play.state = 'full';
+  saveNow();
+  Sound.full();
+  Haptics.medium();
+  setTimeout(() => {
+    if (App.screen !== 'game' || Play.state !== 'full') return;
+    Modal.open(fullSheet(Play.history.length > 0), {
+      undo: () => { Modal.close(); doUndo(); },
+      retry: () => { Modal.close(); restartLevel(); },
+    }, { kind: 'full' });
+  }, 600);
+}
+
+function doUndo() {
+  if (Play.busy || !Play.g) return;
+  const snap = Play.history.pop();
+  if (!snap) {
+    toast(t('noUndo'));
+    return;
+  }
+  const g = Play.g;
+  g.stacks = snap.stacks.map((s) => s.slice());
+  g.tray = snap.tray.map((s) => (s ? s.slice() : null));
+  g.cleared = snap.cleared;
+  g.rng.state = snap.rng;
+  Play.state = 'play';
+  Play.selected = -1;
+  Play.hint = null;
+  Play.display = makeDisplay(g);
+  Sound.undo();
+  Haptics.light();
+  saveNow();
+  updateHud();
+  View.dirty = true;
+}
+
+function doHint() {
+  if (Play.busy || Play.state !== 'play') return;
+  const m = bestMove(Play.g.stacks, Play.g.board.neighbors, Play.g.tray);
+  if (!m) return;
+  Play.selected = -1;
+  Play.hint = { slot: m.slot, cell: m.cell, t0: performance.now() };
+  showTouchDot(m.slot, m.cell, 3900);
+  View.dirty = true;
+}
+
+function startTutorial() {
+  if (!Play.tut || App.screen !== 'game' || Play.history.length) return;
+  coach(t('tut1'));
+  const m = bestMove(Play.g.stacks, Play.g.board.neighbors, Play.g.tray);
+  if (m) showTouchDot(m.slot, m.cell);
+}
+
+// ---------- touch input ----------
+
+function onPointerDown(e) {
+  Sound.unlock();
+  if (App.screen !== 'game' || Play.state !== 'play' || Modal.isOpen()) return;
+  const x = e.clientX;
+  const y = e.clientY;
+  if (Play.hint) {
+    Play.hint = null;
+    hideTouchDot();
+  }
+  if (Play.busy) return;
+  const slot = hitSlot(x, y);
+  if (slot >= 0 && Play.display.tray[slot]) {
+    Play.display.deals[slot] = null; // grabbing a stack that is still sliding in is fine
+    Play.drag = { slot, x, y, x0: x, y0: y, moved: false, target: -1, id: e.pointerId, touch: e.pointerType === 'touch' };
+    try { View.canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    View.dirty = true;
+    return;
+  }
+  if (Play.selected >= 0) {
+    const cell = nearestCell(x, y, View.L.s * 1.0);
+    if (cell >= 0 && !Play.g.stacks[cell].length) {
+      place(Play.selected, cell, 'tap');
+      return;
+    }
+    Play.selected = -1;
+    View.dirty = true;
+  }
+}
+
+function onPointerMove(e) {
+  const d = Play.drag;
+  if (!d || e.pointerId !== d.id) return;
+  d.x = e.clientX;
+  d.y = e.clientY;
+  if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 9) {
+    d.moved = true;
+    Play.selected = -1;
+    if (Play.tut) hideTouchDot();
+    Sound.pick();
+  }
+  if (d.moved) {
+    const aim = dragAim(d);
+    const cell = nearestCell(aim.x, aim.y, View.L.s * 1.0);
+    const target = cell >= 0 && !Play.g.stacks[cell].length ? cell : -1;
+    if (target !== d.target && target >= 0) Haptics.light();
+    d.target = target;
+  }
+  View.dirty = true;
+}
+
+function onPointerUp(e) {
+  const d = Play.drag;
+  if (!d || e.pointerId !== d.id) return;
+  Play.drag = null;
+  if (d.moved) {
+    if (d.target >= 0) place(d.slot, d.target, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
+    else Sound.tap();
+  } else {
+    Play.selected = Play.selected === d.slot ? -1 : d.slot;
+    Sound.pick();
+    Haptics.light();
+  }
+  View.dirty = true;
+}
+
+function onPointerCancel(e) {
+  if (Play.drag && e.pointerId === Play.drag.id) {
+    Play.drag = null;
+    View.dirty = true;
+  }
+}
+
+// ---------- sheets ----------
+
+function showGreeting(after) {
+  Modal.open(greetingSheet(), {
+    ok: () => {
+      App.save.greeted = true;
+      writeSave(App.save);
+      if (after) after();
+      else Modal.close();
+    },
+  }, { cls: 'greeting-card', kind: 'greeting' });
+}
+
+function openGift(k, level, fromWin) {
+  Photos.list().then((photos) => {
+    const photo = photos[k - 1];
+    const url = photo ? Modal.url(photo.blob) : '';
+    const msg = giftMessage(k, level);
+    Modal.open(giftClosedSheet(), {
+      open: () => {
+        const box = $('#giftbox');
+        if (!box || box.classList.contains('open')) return;
+        box.classList.remove('wiggle');
+        box.classList.add('open');
+        Sound.gift();
+        Haptics.medium();
+        if (App.screen === 'game') launchConfetti(performance.now());
+        App.save.giftsOpened = Math.max(App.save.giftsOpened, k);
+        writeSave(App.save);
+        setTimeout(() => {
+          const buttons = fromWin
+            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(t('home'))}</button>`
+            : `<button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+          $('#sheet').innerHTML = giftOpenHtml(msg, url) + buttons;
+          renderHome();
+        }, 750);
+      },
+      next: () => { Modal.close(); startLevel(App.save.level); },
+      home: () => { Modal.close(); showHome(); },
+      close: () => Modal.close(),
+    }, { kind: 'gift' });
+  });
+}
+
+function openAlbum() {
+  Photos.list().then((photos) => {
+    const opened = App.save.giftsOpened;
+    const urls = photos.map((p, i) => (i < opened ? Modal.url(p.blob) : ''));
+    const show = () => Modal.open(albumSheet(opened, urls), {
+      close: () => Modal.close(),
+      greeting: () => showGreeting(show),
+      show: (b) => {
+        const k = Number(b.dataset.k);
+        Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1]) +
+          `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`, { back: show }, { kind: 'gift' });
+      },
+    }, { dismissable: true, kind: 'album' });
+    show();
+  });
+}
+
+function confirmThen(question, yes, no) {
+  Modal.open(confirmSheet(question), { yes, no: no || (() => Modal.close()) }, { kind: 'confirm' });
+}
+
+function openSettings() {
+  const s = App.save.settings;
+  const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings' });
+  const handlers = {
+    close: () => Modal.close(),
+    sound: (b) => {
+      s.sound = !s.sound;
+      Sound.setEnabled(s.sound);
+      b.setAttribute('aria-checked', String(s.sound));
+      writeSave(App.save);
+    },
+    haptics: (b) => {
+      s.haptics = !s.haptics;
+      Haptics.setEnabled(s.haptics);
+      b.setAttribute('aria-checked', String(s.haptics));
+      if (s.haptics) Haptics.medium();
+      writeSave(App.save);
+    },
+    look: (b) => {
+      s.theme = b.dataset.id;
+      writeSave(App.save);
+      applyTheme();
+      rerender();
+    },
+    lang: (b) => {
+      s.lang = b.dataset.id;
+      setLanguage(s.lang);
+      writeSave(App.save);
+      refreshTexts();
+      rerender();
+    },
+    addPhotos: () => $('#photo-input').click(),
+    removePhotos: () => confirmThen(t('removePhotosQ'), () => {
+      Photos.clear().then(refreshPhotoCount).then(openSettings);
+    }, openSettings),
+    restart: () => confirmThen(t('restartQ'), () => {
+      Modal.close();
+      restartLevel();
+    }, openSettings),
+  };
+  rerender();
+}
+
+async function handlePhotos(files) {
+  let added = 0;
+  let failed = 0;
+  for (const f of Array.from(files || [])) {
+    try {
+      const blob = await Photos.shrink(f);
+      await Photos.add(blob);
+      added++;
+    } catch (e) {
+      failed++;
+    }
+  }
+  await refreshPhotoCount();
+  toast(failed && !added ? t('photoError') : t('photosAdded', { n: added }));
+  $('#photo-input').value = '';
+  if (Modal.kind === 'settings') openSettings();
+}
+
+// ---------- main loop ----------
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (App.screen !== 'game' || !Play.g || !View.L) return;
+  fxUpdate(now);
+  if (Play.hint && now - Play.hint.t0 >= 4000) {
+    Play.hint = null;
+    View.dirty = true;
+  }
+  const d = Play.display;
+  const moving = fxActive() || Play.drag || Play.selected >= 0 || Play.hint ||
+    d.drops.some(Boolean) || d.deals.some(Boolean);
+  if (moving || View.dirty) {
+    renderFrame(Play, now);
+    View.dirty = false;
+  }
+}
+
+// ===== main.js =====
+// Start-up: load the save, wire buttons and touch, register the offline service worker.
+
+function bindUi() {
+  const tap = (sel, fn) => $(sel).addEventListener('click', (e) => {
+    Sound.unlock();
+    Sound.tap();
+    fn(e);
+  });
+  tap('#btn-play', continueGame);
+  tap('#btn-home', showHome);
+  tap('#btn-undo', doUndo);
+  tap('#btn-hint', doHint);
+  tap('#btn-settings', openSettings);
+  tap('#btn-gifts', openAlbum);
+  $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
+
+  const c = View.canvas;
+  c.addEventListener('pointerdown', onPointerDown);
+  c.addEventListener('pointermove', onPointerMove);
+  c.addEventListener('pointerup', onPointerUp);
+  c.addEventListener('pointercancel', onPointerCancel);
+  // No pinch zoom or double-tap zoom inside the app.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('dblclick', (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => {
+    if (!e.target.closest || !e.target.closest('.sheet')) e.preventDefault();
+  }, { passive: false });
+}
+
+function onResize() {
+  readSafeArea();
+  resizeCanvas();
+  setAmbient(Ambient.kind);
+  if (App.screen === 'game' && Play.g) layoutGame();
+}
+
+function registerServiceWorker() {
+  const build = window.HB_BUILD || {};
+  if (build.artifact || !('serviceWorker' in navigator) || location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  let framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  if (framed) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // A new version took over. Reload on the home screen; mid-level, wait until she goes home.
+    if (!hadController) return;
+    if (App.screen === 'home' && !Modal.isOpen()) location.reload();
+    else App.reloadPending = true;
+  });
+}
+
+function boot() {
+  App.save = loadSave();
+  const s = App.save.settings;
+  setLanguage(s.lang);
+  Sound.setEnabled(s.sound);
+  Haptics.setEnabled(s.haptics);
+  initView($('#board'));
+  initAmbient($('#ambient'));
+  initModal();
+  setIcons();
+  bindUi();
+  readSafeArea();
+  resizeCanvas();
+  applyTheme();
+  refreshTexts();
+  showHome();
+  refreshPhotoCount().then(() => renderHome());
+  requestAnimationFrame(frame);
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && App.save) saveNow(); });
+  askPersistentStorage();
+  registerServiceWorker();
+  if (GIFT.enabled && !App.save.greeted) setTimeout(() => showGreeting(), 500);
+
+  // Hooks for the automated tests (tests/*.py) and for the balance report.
+  window.HB = {
+    App, Play, View, FX,
+    newGame, applyMove, resolveBoard, bestMove, simulateLevel, balanceReport, levelParams,
+    place: (slot, cell) => place(slot, cell, 'tap'),
+    idle: () => !Play.busy && !fxBusy() && !!Play.display && !Play.display.drops.some(Boolean) && !Play.display.deals.some(Boolean),
+    giftForLevel,
+    render: (now) => renderFrame(Play, now),
+  };
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+
+})();
+</script>
+</body>
+</html>
