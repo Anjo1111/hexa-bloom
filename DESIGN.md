@@ -1,14 +1,25 @@
-# Hexa Bloom v1: design notes
+# Hexa Bloom: design notes (v2)
 
-A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Version 1 was built on 2026-12-18. It runs as an installable web app (an icon on the iPhone home screen, full screen, works offline) and as a single HTML file in claude.ai for previewing.
+A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Version 1 was built on 2026-12-18, version 2 on 2026-12-21. It runs as an installable web app (an icon on the iPhone home screen, full screen, works offline) and as a single HTML file in claude.ai for previewing.
+
+## What changed in v2
+| Area | v1 | v2 |
+|---|---|---|
+| Dragging | Target = the cell under the fingertip, while the stack was drawn 0.9 cells higher; the top row needed a near-perfect aim | You aim with the stack you see. It snaps to the nearest free cell within 1.45 cells (it stays put until another cell is 0.3 cells closer), with a click and a light tap. Let go away from the board and it glides back to the tray |
+| Pace | Each move had to finish before the next | About 30% faster animations, moves can overlap, and grabbing a stack finishes running animations at once |
+| Difficulty | 3-7 colours, rising goals, unlimited undo | Frozen fields (level 6), colour goals (9), presents (15), 6 new board shapes, a heart board every 10th level, 3 undos and 3 hints per level, 1-3 stars per level |
+| Screen | Level, progress bar | Undo and hint counters, a star meter, goal chips per colour, a start card for every level, a card that explains each new rule once, stars on the win sheet and the home screen |
+| Graphics | Flat painted tiles | Cached tile sprites in four styles (soft is the default), a raised board, light bursts on clears, ice shards, an opening present, "+1 undo" and combo texts |
 
 ## How to play
 - Three stacks of coloured hexagons wait in the tray. Drag one onto a free cell, or tap it and then tap a cell.
-- A dragged stack lands in the cell under the finger or mouse pointer. Over a free cell it snaps onto that cell, so what you see is where it lands; elsewhere a finger carries it a little above the fingertip so it stays visible (changed 2026-12-18 after Anjo's test: before, it floated above the pointer and landed one cell higher).
+- Under a finger the dragged stack floats 0.9 cells above the fingertip, so the finger never hides it, and you aim with that stack. With a mouse the pointer aims. Near a free cell the stack snaps onto it, so what you see is where it lands (first fix 2026-12-18 after Anjo's mouse test; v2 fix 2026-12-21 after his note that the top row needed a perfect aim).
 - Neighbouring stacks with the same top colour slide together. Ten or more of one colour on top disappear.
-- Clear the goal number of tiles (progress bar) to finish the level. New stacks come when all three are placed.
+- Clear the goal to finish the level: a number of tiles of any colour, or from level 9 on some levels a number of tiles of two or three given colours (chips at the top). New stacks come when all three are placed.
+- Frozen fields (from level 6) and presents (from level 15) block a cell. A clear right next to a frozen field melts it; a present needs two clears next to it and then gives one extra undo.
 - There is no timer and there are no lives. The level only ends early when every cell is full; then Undo or Try again.
-- Help: unlimited Undo (last 50 moves, kept across restarts), a Hint button (shows the best move with a moving dot), and a short tutorial on level 1 that explains placing, merging and clearing.
+- Help per level: 3 undos (plus one per opened present) and 3 hints (the best move, shown with a moving dot). Level 1 has a short tutorial. Each new rule is explained once on a card.
+- Stars: 3 stars when she needs no more than 2 moves more than the hint bot, 2 stars up to 35% more (plus 2), otherwise 1. The star meter at the top shows the current stars; the home screen shows the total.
 
 ## Rules in detail (`src/rules.js`)
 | Situation after a stack lands | What happens |
@@ -17,20 +28,37 @@ A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Vers
 | Exactly one neighbour matches | The tiles go to the single-colour stack; if both or neither are single-colour, to the one with more tiles of that colour; on a tie, to the stack that just landed |
 | A stack ends with 10 or more tiles of one colour | Those tiles disappear |
 | A move or a clear uncovers a new top colour | The check repeats, so chains happen |
+| A clear happens next to a frozen field | The field melts and is free (1 hit) |
+| A clear happens next to a present | The bow comes off (hit 1); the second clear opens it, the cell is free and she gets one more undo |
+| A cell is blocked | Nothing can be placed there and tiles never move into it; a board whose only gaps are blocked is full |
 
-The logic finishes a move instantly and returns a list of events; the animation replays them tile by tile (`src/anim.js`). `tests/test_rules.py` checks these cases and resolves 5,000 random boards: every resolve ends and no tile is lost.
+The logic finishes a move instantly and returns a list of events; the animation replays them tile by tile (`src/anim.js`). `tests/test_rules.py` checks these cases, deals levels 1-80 three times each, and resolves 5,000 random boards plus 4,000 boards with blocked fields: every resolve ends, no tile is lost, and blocked fields never hold tiles.
 
 ## Levels (`src/levels.js`)
 | Lever | Effect |
 |---|---|
-| Board shape | 18 to 30 cells (`src/hex.js`, drawn as text masks) |
-| Colours | 3 (levels 1-3), 4 (4-6), 5 (7-15), 6 (16-35), 7 (36+) |
-| Goal | 30 tiles on level 1, rising to about 130; every fifth level is a shorter breather |
+| Board shape | 16 to 25 cells (`src/hex.js`, drawn as text masks): hexagon, ring, gem, hourglass, tree, arch, crown, heart, tall and wide boards |
+| Colours | 3 (levels 1-3), 4 (4-7), 5 (8-15), 5-6 (16-34), 6-7 (35+); seven colours only on the three roomiest boards |
+| Goal | 30 tiles on level 1, 60-90 in the teens, up to about 110; colour goals on levels 9, 11, 13, 16, 18 and every second level from 22 |
+| New rules | Frozen fields from level 6, colour goals from 9, presents from 15; each is introduced on an easier level |
+| Heart board | Every tenth level (10, 20, ...), with the note "A heart, just for you" |
 | Stack size and colour bands | 2-4 tiles with one colour at first, later up to 6 tiles with up to 3 colours |
-| Help | Chance that a new stack's top colour matches a stack on the board with a free cell next to it. Extra help when the board is nearly full |
+| Help | Chance that a new stack's top colour matches a stack on the board with a free cell next to it |
 | Level 1 | Scripted so the first move always shows a merge |
 
-Balance (`tests/balance.py`, 30 games per level, 2026-12-18): a bot that always takes the hint move wins 97-100% of levels 1-40, a "casual" bot (hint move 60%, second best 25%, any move 15%) 87-100%, and random play wins nearly everything up to level 8, 30-100% between levels 9 and 35, and 3-20% from level 36. So thinking always wins and careless play starts to fail in the teens. A level takes 10 moves at first and 30-45 later. If she finds it too easy, the levers above make it steeper.
+Levels 1-20 are a hand-made table; from level 21 they are generated (every fifth level is a breather with one colour fewer, except the heart levels).
+
+**Balance** (`tests/balance.py`, 60 games per level, 2026-12-21). greedy = always the hint move; casual = hint move 60%, second best 25%, any move 15%; random = any stack on any free cell.
+
+| Levels | Colours | Greedy wins | Casual wins | Random wins | Moves per level |
+|---|---|---|---|---|---|
+| 1-5 | 3-4 | 100% | 100% | 100% | 9-18 |
+| 6-10 | 4-5 | 100% | 98-100% | 53-83% (mean 68%) | 20-35 |
+| 11-20 | 5-6 | 95-100% | 87-100% | 35-68% (mean 42%) | 23-41 |
+| 21-40 | 5-7 | 90-100% | 80-100% | 15-55% (mean 29%) | 19-41 |
+| 41-60 | 6-7 | 93-100% | 75-100% (mean 93%) | 8-45% (mean 19%) | 27-47 |
+
+Against the targets set for v2: careful play always wins (greedy at least 90% everywhere); careless play wins less and less (random about 10-25% from level 21 on, as planned). Levels 6-20 are a little easier than planned (target for random play 40-60% on 6-10 and 20-40% on 11-20), because the levels that introduce a rule (6, 9, 15) were kept gentle.
 
 ## Personal gift features (`src/gift.js`)
 - **Greeting card:** shown once on the first start, later again from the gift album on the home screen.
@@ -46,6 +74,8 @@ Balance (`tests/balance.py`, 30 games per level, 2026-12-18): a bot that always 
 | Dusk | Deep violet with fireflies | Night garden |
 | Paper | Calm off-white, flat tiles | Flower garden |
 
+Tiles are drawn once per colour, size and style and then reused (`View.sprites`). Four tile styles exist: soft (default), candy, crystal, flat (used by Paper). Screenshots of soft, candy and crystal went to Anjo on 2026-12-21 to choose from.
+
 Colours are ordered so the first three (used in levels 1-3) are the easiest to tell apart. The interface follows the phone's language (German or English) and can be switched in Settings.
 
 ## The app (PWA)
@@ -60,6 +90,13 @@ Colours are ordered so the first three (used in levels 1-3) are the easiest to t
 ## Making it a real App Store app later
 The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/cli @capacitor/ios`, `npx cap init`, `npx cap add ios`, web directory `docs`). `src/haptics.js` already uses the native Haptics plugin when it is present. Building needs a Mac (or a cloud Mac such as Codemagic or a GitHub macOS runner) and an Apple Developer account ($99 a year) to install it through TestFlight.
 
+## Tests run for v2 (2026-12-21)
+- **`tests/test_app.py`** (390x844 iPhone emulation, real touch events, German locale): 43/43 checks passed. Adds to the v1 checks: undo and hint counters, resume keeps counters and moves, stars on the win sheet, the full-board sheet with the undos left, dimmed buttons that explain themselves when nothing is left, the cards for frozen fields, colour goals and presents (each shown once), frozen fields and presents on the board, goal chips, the heart board with its note, total stars on the home screen.
+- **`tests/test_drag.py`:** on empty boards of five shapes, every cell aimed at from nine points over the cell, by finger and by mouse, with jitter at the end: 1,890/1,890 drags hit the aimed cell, none flickered; the whole top row also from 0.75 cells above the board: 25/25. Real CDP drags released over the cell: 32/32. With one free cell left, the edge of a full neighbour finds it and its centre does not.
+- **`tests/test_rules.py`:** 16/16 checks (v1 rules, frozen fields, presents and the extra undo, blocked cells, colour goals, counters, star targets, levels 1-80 dealt correctly, 5,000 random boards, 4,000 boards with blocked fields).
+- **`tests/balance.py`:** the balance table above.
+- **Not tested here:** a real iPhone (install, haptics, sound, Safari font rendering, the feel of the drag). That is the next check.
+
 ## Tests run for v1 (2026-12-18)
 - **`tests/test_app.py`** on a 390x844 iPhone emulation with real touch events, German locale: 29/29 checks passed. Greeting card, German interface, Christmas default, tutorial, touch drag and mouse drag land in the cell under the pointer, tap to select and tap to place, the first merge (4 + 3 = 7), undo, hint, resume after a reload, levels 1-3 played to the end by touch, win sheet, photo upload, present with photo and message, 3 ornaments on the tree, gift album, full board sheet with undo, all four looks, English, service worker control, offline start, no console errors.
 - **`tests/test_rules.py`:** 6/6 checks (the rule cases above, same game for the same level and attempt, 5,000 random boards; longest chain 38 events).
@@ -71,4 +108,4 @@ The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/c
 - `src/`: i18n.js (texts), rng.js (seeded random), hex.js (board shapes), rules.js (merging and clearing), levels.js (levels, stacks), hint.js (hint and balance bots), store.js (saves, photos), audio.js, haptics.js, themes.js (looks), gift.js (personal texts), render.js (board drawing), anim.js (animations, snow), ui.js (screens and sheets), game.js (game flow, touch), main.js (start-up), style.css, index.template.html, sw.template.js, manifest.webmanifest.
 - `build.py`: writes `docs/` (the app for GitHub Pages) and `build/artifact.html` (single file for claude.ai). `python build.py --serve` also serves it at http://localhost:8000.
 - `tools/make_icons.py`, `assets/icons/`.
-- `tests/test_app.py`, `tests/test_rules.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium`).
+- `tests/test_app.py`, `tests/test_drag.py`, `tests/test_rules.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium`).

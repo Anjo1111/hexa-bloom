@@ -1,11 +1,14 @@
 // Animation timeline and effects. The game logic finishes a move instantly; the
 // timeline then replays its events on the `display` copy of the board, tile by tile.
 
-const FLY_DUR = 300;
-const FLY_STAGGER = 70;
-const CLEAR_STAGGER = 45;
-const POP_DUR = 300;
-const EVENT_GAP = 90;
+// v2: about 30% faster than v1, and a move may start while the previous one's last
+// tiles are still in the air, unless it takes tiles from a stack that is still filling.
+const FLY_DUR = 230;
+const FLY_STAGGER = 48;
+const CLEAR_STAGGER = 32;
+const POP_DUR = 260;
+const EVENT_GAP = 60;
+const OVERLAP = 0.45;
 
 const FX = {
   timers: [],
@@ -14,6 +17,8 @@ const FX = {
   particles: [],
   floaters: [],
   confetti: [],
+  bursts: [],
+  muted: false,
 };
 
 function fxClear() {
@@ -22,6 +27,7 @@ function fxClear() {
   FX.pops.length = 0;
   FX.particles.length = 0;
   FX.floaters.length = 0;
+  FX.bursts.length = 0;
 }
 
 function fxBusy() {
@@ -29,7 +35,7 @@ function fxBusy() {
 }
 
 function fxActive() {
-  return fxBusy() || FX.pops.length || FX.particles.length || FX.floaters.length || FX.confetti.length;
+  return fxBusy() || FX.pops.length || FX.particles.length || FX.floaters.length || FX.confetti.length || FX.bursts.length;
 }
 
 function fxSchedule(at, fn) {
@@ -50,32 +56,114 @@ function fxUpdate(now) {
   if (FX.particles.length) FX.particles = FX.particles.filter((p) => now - p.t0 < p.life);
   if (FX.floaters.length) FX.floaters = FX.floaters.filter((f) => now - f.t0 < f.dur);
   if (FX.confetti.length) FX.confetti = FX.confetti.filter((c) => now - c.t0 < c.life);
+  if (FX.bursts.length) FX.bursts = FX.bursts.filter((b) => now - b.t0 < b.dur);
 }
 
-// Replays resolve events. `hooks.onClear(count)` runs when a clear finishes.
+// Fast-forward: runs every pending step now, silently, so the player never waits.
+function fxFlush() {
+  FX.muted = true;
+  let guard = 0;
+  while (FX.timers.length && guard++ < 20000) {
+    const timer = FX.timers.shift();
+    timer.fn(timer.at);
+  }
+  FX.flying.length = 0;
+  FX.muted = false;
+}
+
+function fxSound(name, arg) {
+  if (!FX.muted) Sound[name](arg);
+}
+
+function fxHaptic(name) {
+  if (!FX.muted) Haptics[name]();
+}
+
+// Replays resolve events. hooks.onClear(event) runs when a clear finishes,
+// hooks.onOpen(event) when a frozen field or present opens.
 function playEvents(game, events, hooks, done) {
   const disp = game.display;
-  let t = performance.now() + 40;
+  let t = performance.now() + 30;
+  let lastEnd = t;
+  let prevTo = -1;
+  let chain = 0;
   events.forEach((e, idx) => {
     if (e.type === 'move') {
+      // Start early unless this move takes tiles from the stack that is still filling.
+      if (e.from !== prevTo && idx > 0) t = Math.max(t - FLY_DUR * OVERLAP, lastEnd - FLY_DUR);
       for (let k = 0; k < e.count; k++) {
         fxSchedule(t + k * FLY_STAGGER, (at) => startFlight(disp, e, k, at, idx));
       }
-      t += (e.count - 1) * FLY_STAGGER + FLY_DUR + EVENT_GAP;
-    } else {
+      lastEnd = t + (e.count - 1) * FLY_STAGGER + FLY_DUR;
+      t = lastEnd + EVENT_GAP;
+      prevTo = e.to;
+    } else if (e.type === 'clear') {
+      t = Math.max(t, lastEnd + 20);
+      chain++;
+      const n = chain;
       for (let k = 0; k < e.count; k++) {
         fxSchedule(t + k * CLEAR_STAGGER, (at) => popTile(disp, e, k, at));
       }
       const last = t + (e.count - 1) * CLEAR_STAGGER;
-      fxSchedule(last + 60, (at) => {
+      fxSchedule(last + 40, (at) => {
         const c = View.L.cells[e.cell];
         FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - View.L.s * 0.6, t0: at, dur: 1000 });
-        if (hooks && hooks.onClear) hooks.onClear(e.count);
+        if (n >= 2) FX.floaters.push({ text: t2('combo', n), x: c.x, y: c.y - View.L.s * 1.5, t0: at + 80, dur: 1200, big: true });
+        if (hooks && hooks.onClear) hooks.onClear(e);
       });
-      t = last + POP_DUR + EVENT_GAP;
+      lastEnd = last + POP_DUR;
+      t = lastEnd + EVENT_GAP;
+      prevTo = -1;
+    } else if (e.type === 'hit' || e.type === 'open') {
+      fxSchedule(Math.max(t - EVENT_GAP, lastEnd - 60), (at) => {
+        blockEffect(disp, e, at);
+        if (e.type === 'open' && hooks && hooks.onOpen) hooks.onOpen(e);
+      });
     }
   });
-  fxSchedule(t, () => done && done());
+  fxSchedule(Math.max(t, lastEnd + 30), () => done && done());
+}
+
+// Text helper that works before i18n is loaded in tests.
+function t2(key, n) {
+  return typeof t === 'function' ? t(key, { n }) : key;
+}
+
+// A frozen field cracks open, a present loses its ribbon or opens.
+function blockEffect(disp, e, at) {
+  const L = View.L;
+  const c = L.cells[e.cell];
+  if (e.type === 'hit') {
+    if (disp.blocks[e.cell]) disp.blocks[e.cell].hp = e.hp;
+    FX.bursts.push({ x: c.x, y: c.y, t0: at, dur: 420, kind: 'shake' });
+    fxSound('pick');
+    return;
+  }
+  disp.blocks[e.cell] = null;
+  FX.bursts.push({ x: c.x, y: c.y, t0: at, dur: 650, kind: e.kind });
+  const colors = e.kind === 'ice' ? ['#E8F6FF', '#BFE3FF', '#FFFFFF'] : ['#F4C430', '#E63946', '#FFFFFF'];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const v = 70 + Math.random() * 110;
+    FX.particles.push({
+      x: c.x,
+      y: c.y - L.s * 0.2,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v * 0.7 - 90,
+      t0: at,
+      life: 600 + Math.random() * 300,
+      rgb: colors[i % colors.length],
+      size: e.kind === 'ice' ? 2 + Math.random() * 3 : 2.5 + Math.random() * 3,
+      shard: e.kind === 'ice',
+    });
+  }
+  if (e.kind === 'gift') {
+    FX.floaters.push({ text: t2('plusUndo', 1), x: c.x, y: c.y - L.s * 0.9, t0: at + 120, dur: 1400, big: true });
+    fxSound('gift');
+  } else {
+    fxSound('ice');
+  }
+  fxHaptic('medium');
 }
 
 function startFlight(disp, e, k, at, idx) {
@@ -103,8 +191,8 @@ function startFlight(disp, e, k, at, idx) {
     if (i >= 0) FX.flying.splice(i, 1);
     disp.stacks[e.to].push(e.color);
     disp.incoming[e.to] = Math.max(0, (disp.incoming[e.to] || 0) - 1);
-    Sound.tick(k + idx);
-    if (k === 0) Haptics.light();
+    fxSound('tick', k + idx);
+    if (k === 0) fxHaptic('light');
   });
 }
 
@@ -132,8 +220,10 @@ function popTile(disp, e, k, at) {
     });
   }
   if (k === 0) {
-    Sound.clear();
-    Haptics.medium();
+    const rgb = hexToRgb(View.theme.palette[e.color]);
+    FX.bursts.push({ x: c.x, y: c.y - n * L.th * 0.5, t0: at, dur: 520, kind: 'glow', rgb: rgb.join(',') });
+    fxSound('clear');
+    fxHaptic('medium');
   }
 }
 
@@ -158,29 +248,57 @@ function drawEffects(ctx, now) {
     drawFace(ctx, p.x, p.y - t * 18, L.r * (1 + t * 0.35), shades[p.color]);
     ctx.globalAlpha = 1;
   }
+  // light bursts where tiles disappear or a field opens
+  for (const b of FX.bursts) {
+    if (b.kind === 'shake') continue;
+    const t = (now - b.t0) / b.dur;
+    if (t < 0) continue;
+    const rad = L.s * (0.6 + t * 1.4);
+    const g = ctx.createRadialGradient(b.x, b.y - L.s * 0.3, 0, b.x, b.y - L.s * 0.3, rad);
+    const col = b.kind === 'glow' ? b.rgb : b.kind === 'ice' ? '200,235,255' : '255,214,90';
+    g.addColorStop(0, `rgba(${col},${0.55 * (1 - t)})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y - L.s * 0.3, rad, rad * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   for (const p of FX.particles) {
     const t = (now - p.t0) / 1000;
+    if (t < 0) continue;
     const life = (now - p.t0) / p.life;
     const x = p.x + p.vx * t;
     const y = p.y + p.vy * t + 260 * t * t;
     ctx.globalAlpha = Math.max(0, 1 - life);
-    ctx.fillStyle = shades[p.color] ? shades[p.color].light : '#FFF6C9';
+    ctx.fillStyle = p.rgb || (shades[p.color] ? shades[p.color].light : '#FFF6C9');
     ctx.beginPath();
-    ctx.arc(x, y, p.size * (1 - life * 0.5), 0, Math.PI * 2);
+    if (p.shard) {
+      const r = p.size * 1.4;
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r * 0.6, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r * 0.6, y);
+      ctx.closePath();
+    } else {
+      ctx.arc(x, y, p.size * (1 - life * 0.5), 0, Math.PI * 2);
+    }
     ctx.fill();
   }
   ctx.globalAlpha = 1;
   for (const f of FX.floaters) {
     const t = (now - f.t0) / f.dur;
+    if (t < 0) continue;
     ctx.globalAlpha = t < 0.7 ? 1 : Math.max(0, 1 - (t - 0.7) / 0.3);
-    ctx.font = `800 ${Math.round(L.s * 0.6)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif`;
+    const size = f.big ? L.s * 0.7 : L.s * 0.6;
+    const pop = f.big ? 1 + 0.25 * Math.max(0, 1 - t * 4) : 1;
+    ctx.font = `900 ${Math.round(size * pop)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const y = f.y - easeOutCubic(Math.min(1, t)) * 60;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = View.theme.dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.9)';
+    const y = f.y - easeOutCubic(Math.min(1, t)) * (f.big ? 40 : 60);
+    ctx.lineWidth = f.big ? 7 : 5;
+    ctx.strokeStyle = View.theme.dark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.95)';
     ctx.strokeText(f.text, f.x, y);
-    ctx.fillStyle = View.theme.floatText;
+    ctx.fillStyle = f.big ? View.theme.comboText || '#F4C430' : View.theme.floatText;
     ctx.fillText(f.text, f.x, y);
   }
   ctx.globalAlpha = 1;

@@ -31,17 +31,19 @@
     <button class="round-btn glass" id="btn-home" aria-label="Home"></button>
     <div class="level-pill glass" id="hud-level">Level 1</div>
     <div class="hud-right">
-      <button class="round-btn glass" id="btn-undo" aria-label="Undo"></button>
-      <button class="round-btn glass" id="btn-hint" aria-label="Hint"></button>
+      <button class="round-btn glass" id="btn-undo" aria-label="Undo"><i class="ico"></i><span class="badge" id="undo-count">3</span></button>
+      <button class="round-btn glass" id="btn-hint" aria-label="Hint"><i class="ico"></i><span class="badge" id="hint-count">3</span></button>
     </div>
   </div>
   <div class="progress-wrap">
+    <div class="hud-stars" id="hud-stars" aria-hidden="true"></div>
     <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
     <div class="progress-text" id="progress-text">0 / 30</div>
   </div>
 </header>
 
 <div id="coach" class="coach glass" role="status" aria-live="polite"></div>
+<div id="banner" class="banner glass" role="status" aria-live="polite"></div>
 <div id="touch-dot" class="touch-dot" hidden></div>
 
 <main id="home" class="home">
@@ -56,6 +58,7 @@
   <button class="play-btn" id="btn-play"><span id="play-label">Play</span><small id="play-level">Level 1</small></button>
   <div class="home-row">
     <button class="chip-btn glass" id="btn-gifts" aria-label="Gifts"></button>
+    <div class="stars-total glass" id="stars-total" hidden></div>
     <button class="chip-btn glass" id="btn-settings" aria-label="Settings"></button>
   </div>
 </main>

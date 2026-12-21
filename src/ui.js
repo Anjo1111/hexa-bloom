@@ -11,6 +11,7 @@ const ICONS = {
   hint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.6"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2.6"/></svg>',
   gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4.2" rx="1"/><path d="M5 12.2V20h14v-7.8"/><path d="M12 8v12"/><path d="M12 8S10.4 3.6 7.9 4.3 7.5 8 12 8z"/><path d="M12 8s1.6-4.4 4.1-3.7S16.5 8 12 8z"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 2.8l2.75 5.75 6.25.8-4.6 4.35 1.15 6.2L12 16.9l-5.55 3 1.15-6.2L3 9.35l6.25-.8z"/></svg>',
 };
 
 // ---------- art: logo, garden, tree ----------
@@ -217,9 +218,54 @@ function giftBoxSVG() {
 
 function setIcons() {
   $('#btn-home').innerHTML = ICONS.home;
-  $('#btn-undo').innerHTML = ICONS.undo;
-  $('#btn-hint').innerHTML = ICONS.hint;
+  $('#btn-undo .ico').innerHTML = ICONS.undo;
+  $('#btn-hint .ico').innerHTML = ICONS.hint;
   $('#btn-settings').innerHTML = ICONS.settings;
+}
+
+// ---------- goals ----------
+
+function hexSwatch(color, size) {
+  return `<svg class="swatch" viewBox="0 0 24 24" width="${size}" height="${size}"><polygon points="${hexPoints(12, 12, 10.5, true)}" fill="${color}" stroke="rgba(0,0,0,.18)" stroke-width="1.2"/></svg>`;
+}
+
+// The goal next to the progress bar: "12 / 30", or one chip per colour still to clear.
+function goalChipsHtml(g, clearedBy, cleared, theme) {
+  if (!g.goals) return `${Math.min(cleared, g.params.goal)} / ${g.params.goal}`;
+  return `<span class="goal-chips">${g.goals.map((x) => {
+    const left = Math.max(0, x.n - clearedBy[x.c]);
+    return `<span class="goal-chip${left ? '' : ' done'}">${hexSwatch(theme.palette[x.c], 20)}<b>${left || '✓'}</b></span>`;
+  }).join('')}</span>`;
+}
+
+function goalText(g) {
+  const lines = [];
+  if (g.params.shape === 'heart20') lines.push(t('heartLevel'));
+  lines.push(g.goals ? t('goalColors') : t('goalTotal', { n: g.params.goal }));
+  return lines.join(' · ');
+}
+
+function goalBannerHtml(g, theme) {
+  const head = g.params.shape === 'heart20' ? `<div class="banner-sub">${esc(t('heartLevel'))}</div>` : '';
+  const goal = g.goals
+    ? `<div class="banner-goal">${esc(t('goalColors'))}</div><div class="banner-chips">${g.goals.map((x) => `<span class="goal-chip">${hexSwatch(theme.palette[x.c], 24)}<b>${x.n}</b></span>`).join('')}</div>`
+    : `<div class="banner-goal">${esc(t('goalTotal', { n: g.params.goal }))}</div>`;
+  return `<div class="banner-title">${esc(t('level'))} ${g.level}</div>${head}${goal}`;
+}
+
+let bannerTimer = 0;
+function showBanner(html, ms) {
+  const el = $('#banner');
+  clearTimeout(bannerTimer);
+  if (!html) {
+    el.classList.remove('show');
+    return;
+  }
+  el.innerHTML = html;
+  const L = View.L;
+  el.style.top = (L ? L.boardTop + 8 : 120) + 'px';
+  el.classList.add('show');
+  if (ms) bannerTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 let toastTimer = 0;
@@ -334,25 +380,72 @@ function initModal() {
   });
 }
 
-function winSheet(level, gift, theme) {
+function starsRowHtml(stars, animate) {
+  return `<div class="win-stars${animate ? ' animate' : ''}">${[1, 2, 3].map((i) =>
+    `<i class="${i <= stars ? 'on' : ''}" style="--d:${0.35 + (i - 1) * 0.26}s">${ICONS.star}</i>`).join('')}</div>`;
+}
+
+function winSheet(level, gift, theme, stars, moves) {
   const praise = t('praise');
   const title = praise[(level - 1) % praise.length];
   const reward = theme.progress === 'tree' ? t('ornamentAdded') : t('flowerPlanted');
   return `
+    ${starsRowHtml(stars || 1, true)}
     <h2>${esc(title)}</h2>
-    <p>${esc(t('levelDone', { n: level }))}</p>
+    <p>${esc(t('levelDone', { n: level }))}${moves ? ' · ' + esc(t('movesDone', { n: moves })) : ''}</p>
+    ${stars < 3 ? `<p class="small-note">${esc(t('starsHow'))}</p>` : ''}
     <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
     ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
     <button class="btn secondary" data-action="home">${esc(t('home'))}</button>`;
 }
 
-function fullSheet(canUndo) {
+function fullSheet(canUndo, undosLeft) {
   return `
     <div class="big-emoji">🧩</div>
     <h2>${esc(t('full'))}</h2>
-    <p>${esc(t('fullSub'))}</p>
-    ${canUndo ? `<button class="btn primary" data-action="undo">${esc(t('undo'))}</button>` : ''}
+    <p>${esc(canUndo ? t('fullSub') : t('fullSubNoUndo'))}</p>
+    ${canUndo ? `<button class="btn primary" data-action="undo">${esc(t('undoLeft', { n: undosLeft }))}</button>` : ''}
     <button class="btn ${canUndo ? 'secondary' : 'primary'}" data-action="retry">${esc(t('retry'))}</button>`;
+}
+
+// Small pictures for the cards that introduce a new rule.
+function twistArt(kind, g, theme) {
+  if (kind === 'goals') {
+    const goals = g.goals || [{ c: 0, n: 25 }, { c: 1, n: 25 }];
+    return `<div class="twist-art goals">${goals.map((x) => `<span class="goal-chip big">${hexSwatch(theme.palette[x.c], 34)}<b>${x.n}</b></span>`).join('')}</div>`;
+  }
+  if (kind === 'ice') {
+    let flake = '';
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3 + Math.PI / 6;
+      const ex = fmt(50 + Math.cos(a) * 24);
+      const ey = fmt(50 + Math.sin(a) * 24);
+      flake += `<line x1="50" y1="50" x2="${ex}" y2="${ey}"/>`;
+    }
+    const squash = 'transform="translate(50 50) scale(1 .78) translate(-50 -50)"';
+    return `<div class="twist-art"><svg viewBox="0 0 100 92" width="124" height="114">
+      <g transform="translate(0 9)"><polygon points="${hexPoints(50, 50, 42, true)}" fill="#8FC3E6" ${squash}/></g>
+      <polygon points="${hexPoints(50, 50, 42, true)}" fill="#DDF1FF" stroke="#fff" stroke-width="2.5" ${squash}/>
+      <g stroke="#5FA8D8" stroke-width="4.5" stroke-linecap="round" ${squash}>${flake}</g></svg></div>`;
+  }
+  return `<div class="twist-art"><svg viewBox="0 0 100 92" width="124" height="114">
+    <ellipse cx="50" cy="84" rx="40" ry="6" fill="rgba(0,0,0,.15)"/>
+    <rect x="14" y="44" width="72" height="38" rx="5" fill="#A61B2E"/>
+    <rect x="44" y="44" width="12" height="38" fill="#E0AE2A"/>
+    <rect x="10" y="24" width="80" height="24" rx="6" fill="#E64458"/>
+    <rect x="44" y="24" width="12" height="24" fill="#F4C430"/>
+    <ellipse cx="38" cy="20" rx="13" ry="8" transform="rotate(-25 38 20)" fill="#FFD45C" stroke="#C8921A" stroke-width="2"/>
+    <ellipse cx="62" cy="20" rx="13" ry="8" transform="rotate(25 62 20)" fill="#FFD45C" stroke="#C8921A" stroke-width="2"/>
+    <circle cx="50" cy="23" r="6" fill="#FFD45C" stroke="#C8921A" stroke-width="2"/></svg></div>`;
+}
+
+function twistSheet(kind, g, theme) {
+  const key = { ice: 'Ice', goals: 'Goals', gifts: 'Gifts' }[kind];
+  return `
+    ${twistArt(kind, g, theme)}
+    <h2>${esc(t('twist' + key + 'Title'))}</h2>
+    <p>${esc(t('twist' + key + 'Text'))}</p>
+    <button class="btn primary" data-action="ok">${esc(t('gotIt'))}</button>`;
 }
 
 function greetingSheet() {

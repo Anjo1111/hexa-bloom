@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """End-to-end test of the built app (docs/) on an iPhone-sized touch screen.
 
-Plays levels with real touch drags, checks win, gifts, photos, undo, the full board,
-resume after reload, settings, all four looks, both languages and offline start.
+Plays levels with real touch drags, checks win and stars, gifts, photos, undo and hint
+limits, the full board, the new-rule cards (frozen fields, colour goals, presents), the
+heart board, resume after reload, settings, all four looks, both languages and offline
+start.
 Screenshots go to tests/out/. Run after `python build.py`:  python tests/test_app.py
 """
 import functools
@@ -60,12 +62,14 @@ def wait_idle(page, timeout=15):
 
 
 def best_move_coords(page):
+    """The hint move: where to grab it, the cell, and where the finger goes so that the
+    visible stack (0.9 cells above the finger) is over the cell."""
     return page.evaluate("""() => {
         const g = HB.Play.g, L = HB.View.L;
-        const m = HB.bestMove(g.stacks, g.board.neighbors, g.tray);
+        const m = HB.bestMove(g);
         if (!m) return null;
         const s = L.slots[m.slot], c = L.cells[m.cell];
-        return { slot: m.slot, cell: m.cell, sx: s.x, sy: s.y - L.tth * 2, cx: c.x, cy: c.y };
+        return { slot: m.slot, cell: m.cell, sx: s.x, sy: s.y - L.tth * 2, cx: c.x, cy: c.y, fy: c.y + 0.9 * L.s };
     }""")
 
 
@@ -78,9 +82,9 @@ def play_by_touch(page, cdp, max_moves=120):
         m = best_move_coords(page)
         if not m:
             return
-        before = page.evaluate('HB.Play.history.length')
-        touch_drag(cdp, m['sx'], m['sy'], m['cx'], m['cy'])
-        page.wait_for_function(f'HB.Play.history.length > {before} || !document.getElementById("modal").hidden', timeout=4000)
+        before = page.evaluate('HB.Play.g.moves')
+        touch_drag(cdp, m['sx'], m['sy'], m['cx'], m['fy'])
+        page.wait_for_function(f'HB.Play.g.moves > {before} || !document.getElementById("modal").hidden', timeout=4000)
     raise AssertionError('level did not end')
 
 
@@ -116,10 +120,10 @@ def main():
         check('tutorial coach shows', 'Ziehe' in page.inner_text('#coach'))
         page.screenshot(path=str(OUT / '03-level1-start.png'))
         m = best_move_coords(page)
-        touch_drag(cdp, m['sx'], m['sy'], m['cx'], m['cy'])
+        touch_drag(cdp, m['sx'], m['sy'], m['cx'], m['fy'])
         page.wait_for_timeout(250)
         moved = page.evaluate('HB.Play.history.length') == 1 and page.evaluate('HB.Play.lastCell') == m['cell']
-        check('touch drag lands in the cell under the finger', moved)
+        check('touch drag lands where the visible stack is aimed', moved)
         wait_idle(page)
         page.screenshot(path=str(OUT / '04-after-first-merge.png'))
         check('first move merges red into one stack of 7', page.evaluate('Math.max(...HB.Play.g.stacks.map(s => s.length))') == 7)
@@ -142,6 +146,7 @@ def main():
         page.click('#btn-undo')
         page.wait_for_timeout(200)
         check('undo restores the board', page.evaluate('JSON.stringify(HB.Play.g.stacks)') == snap)
+        check('the undo badge counts down', page.inner_text('#undo-count') == '2', page.inner_text('#undo-count'))
 
         # mouse drag: the stack must land in the cell under the pointer
         wait_idle(page)
@@ -163,21 +168,26 @@ def main():
         page.click('#btn-hint')
         page.wait_for_timeout(300)
         check('hint marks a move', page.evaluate('!!HB.Play.hint'))
+        check('the hint badge counts down', page.inner_text('#hint-count') == '2', page.inner_text('#hint-count'))
         page.screenshot(path=str(OUT / '06-hint.png'))
 
         # resume after reload
-        state = page.evaluate('JSON.stringify([HB.Play.g.stacks, HB.Play.g.tray, HB.Play.g.cleared])')
+        state_js = 'JSON.stringify([HB.Play.g.stacks, HB.Play.g.tray, HB.Play.g.cleared, HB.Play.g.undos, HB.Play.g.hints, HB.Play.g.moves, HB.Play.g.targets])'
+        state = page.evaluate(state_js)
         page.reload()
         page.wait_for_timeout(700)
         page.click('#btn-play')
         page.wait_for_timeout(700)
-        check('game resumes after closing the app', page.evaluate('JSON.stringify([HB.Play.g.stacks, HB.Play.g.tray, HB.Play.g.cleared])') == state)
+        check('game resumes after closing the app (board, counters, moves)', page.evaluate(state_js) == state)
 
         # finish level 1
         play_by_touch(page, cdp)
         page.wait_for_selector('#modal.open')
         text = page.inner_text('#sheet')
         check('level 1 win sheet', 'Level 1 geschafft' in text, text.replace('\n', ' | ')[:80])
+        stars = page.evaluate("document.querySelectorAll('.win-stars i.on').length")
+        check('the win sheet shows 1-3 stars', 1 <= stars <= 3, f'{stars} stars')
+        page.wait_for_timeout(1200)
         page.screenshot(path=str(OUT / '07-win.png'))
         page.click('[data-action=next]')
         page.wait_for_timeout(800)
@@ -233,21 +243,65 @@ def main():
         # --- full board and undo from the sheet ---
         page.click('#btn-play')
         page.wait_for_timeout(800)
+        if page.evaluate("!document.getElementById('modal').hidden"):
+            page.click('[data-action=ok]')
+            page.wait_for_timeout(400)
         page.evaluate("""() => { const g = HB.Play.g; const n = g.stacks.length;
             for (let i = 0; i < n; i++) g.stacks[i] = [i % 2 ? 0 : 1, i % 3 ? 2 : 3];
-            g.stacks[n - 1] = []; g.tray = [[4, 4], [5], [6, 6]]; HB.Play.display = null; }""")
-        page.evaluate('HB.Play.display = { stacks: HB.Play.g.stacks.map(s => s.slice()), tray: HB.Play.g.tray.map(s => s.slice()), drops: HB.Play.g.stacks.map(() => null), deals: [null, null, null], incoming: HB.Play.g.stacks.map(() => 0), cleared: HB.Play.g.cleared }')
+            g.blocks = g.blocks.map(() => null);
+            g.stacks[n - 1] = []; g.tray = [[4, 4], [5], [6, 6]]; HB.Play.display = HB.makeDisplay(g); }""")
         page.evaluate('HB.place(0, HB.Play.g.stacks.length - 1)')
         page.wait_for_selector('#modal.open', timeout=6000)
-        check('full board shows the sheet', 'Das Feld ist voll' in page.inner_text('#sheet'))
+        text = page.inner_text('#sheet')
+        check('full board shows the sheet with the undos left', 'Das Feld ist voll' in text and 'noch 3' in text, text.replace('\n', ' | ')[:90])
         page.screenshot(path=str(OUT / '13-full.png'))
         page.click('[data-action=undo]')
         page.wait_for_timeout(500)
         check('undo from the full sheet frees the cell', page.evaluate('HB.Play.g.stacks.some(s => !s.length) && HB.Play.state === "play"'))
 
+        # --- undo and hint limits ---
+        page.evaluate("""() => { const g = HB.Play.g; g.undos = 0; g.hints = 0; HB.Play.history.push(HB.Play.history[0] || null); }""")
+        page.evaluate('HB.Play.history = HB.Play.history.filter(Boolean); HB.updateHud()')
+        page.evaluate('HB.Play.display && (HB.App.save.settings.sound = false)')
+        page.click('#btn-undo')
+        page.wait_for_timeout(250)
+        undo_toast = page.inner_text('#toast')
+        page.click('#btn-hint')
+        page.wait_for_timeout(250)
+        hint_toast = page.inner_text('#toast')
+        check('no undos left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-undo').classList.contains('empty')") and 'Kein Zurück' in undo_toast, undo_toast)
+        check('no hints left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-hint').classList.contains('empty')") and 'Keine Tipps' in hint_toast, hint_toast)
+
+        # --- new rules: each is introduced once with a card ---
+        for level, title, shot in ((6, 'Gefrorene Felder', '16-ice'), (9, 'Farbziele', '17-goals'), (15, 'Geschenke', '18-presents')):
+            page.evaluate(f'HB.App.save.level = {level}; HB.App.save.game = null; HB.startLevel({level})')
+            page.wait_for_selector('#modal.open', timeout=4000)
+            text = page.inner_text('#sheet')
+            check(f'level {level} introduces "{title}"', title in text, text.replace('\n', ' | ')[:60])
+            page.screenshot(path=str(OUT / f'{shot}-card.png'))
+            page.click('[data-action=ok]')
+            page.wait_for_timeout(700)
+            page.screenshot(path=str(OUT / f'{shot}-board.png'))
+            if level == 6:
+                check('frozen fields are on the board', page.evaluate("HB.Play.g.blocks.filter(b => b && b.kind === 'ice').length") >= 1)
+            if level == 9:
+                chips = page.evaluate("document.querySelectorAll('#progress-text .goal-chip').length")
+                check('colour goals show as chips at the top', chips == 2, f'{chips} chips')
+            if level == 15:
+                check('presents are on the board', page.evaluate("HB.Play.g.blocks.filter(b => b && b.kind === 'gift').length") >= 1)
+        page.evaluate('HB.App.save.level = 6; HB.App.save.game = null; HB.startLevel(6)')
+        page.wait_for_timeout(900)
+        check('a rule card shows only once', page.evaluate("document.getElementById('modal').hidden"))
+        page.evaluate('HB.App.save.level = 10; HB.App.save.game = null; HB.startLevel(10)')
+        page.wait_for_timeout(900)
+        check('level 10 is the heart board, with a note', page.evaluate("HB.Play.g.params.shape") == 'heart20' and 'Herz' in page.inner_text('#banner'))
+        page.screenshot(path=str(OUT / '19-heart.png'))
+        page.evaluate('HB.App.save.level = 4; HB.App.save.game = null')
+
         # --- looks and language ---
         page.click('#btn-home')
         page.wait_for_timeout(500)
+        check('home shows the stars won', page.evaluate("!document.getElementById('stars-total').hidden") and int(page.inner_text('#stars-total')) >= 3, page.inner_text('#stars-total'))
         for look in ('meadow', 'dusk', 'paper', 'christmas'):
             page.click('#btn-settings')
             page.wait_for_selector('#modal.open')

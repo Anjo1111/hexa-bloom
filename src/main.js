@@ -83,6 +83,18 @@ function boot() {
     idle: () => !Play.busy && !fxBusy() && !!Play.display && !Play.display.drops.some(Boolean) && !Play.display.deals.some(Boolean),
     giftForLevel,
     render: (now) => renderFrame(Play, now),
+    setStyle: (style) => { View.styleOverride = style; View.sprites.clear(); View.dirty = true; },
+    makeDisplay,
+    startLevel,
+    showHome,
+    starTargets,
+    snapTarget,
+    dragAim,
+    isFree,
+    boardIsFull,
+    levelDone,
+    starsFor,
+    updateHud,
   };
 }
 

@@ -13,7 +13,7 @@ DOCS = Path(__file__).resolve().parent.parent / 'docs'
 
 
 def main():
-    first, last, runs = (int(a) for a in (sys.argv[1:4] + ['1', '40', '30'][len(sys.argv[1:4]):]))
+    first, last, runs = (int(a) for a in (sys.argv[1:4] + ['1', '60', '60'][len(sys.argv[1:4]):]))
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
@@ -22,9 +22,9 @@ def main():
         page.wait_for_function('window.HB')
         rows = page.evaluate(f'HB.balanceReport({first}, {last}, {runs})')
         browser.close()
-    print(f'{"level":>5} {"board":<8} {"colors":>6} {"goal":>5} {"greedy":>7} {"casual":>7} {"random":>7} {"moves":>6}')
+    print(f'{"level":>5} {"board":<12} {"colors":>6} {"goal":>9} {"ice":>4} {"gifts":>5} {"greedy":>7} {"casual":>7} {"random":>7} {"moves":>6}')
     for r in rows:
-        print(f'{r["level"]:>5} {r["shape"]:<8} {r["colors"]:>6} {r["goal"]:>5} {r["greedy"]:>6}% {r["casual"]:>6}% {r["random"]:>6}% {r["moves"]:>6}')
+        print(f'{r["level"]:>5} {r["shape"]:<12} {r["colors"]:>6} {r["goal"]:>9} {r["ice"]:>4} {r["gifts"]:>5} {r["greedy"]:>6}% {r["casual"]:>6}% {r["random"]:>6}% {r["moves"]:>6}')
 
 
 if __name__ == '__main__':

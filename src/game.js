@@ -26,29 +26,48 @@ const Play = {
 function makeDisplay(g) {
   return {
     stacks: cloneStacks(g.stacks),
+    blocks: cloneBlocks(g.blocks),
     tray: g.tray.map((s) => (s ? s.slice() : null)),
     drops: g.stacks.map(() => null),
     deals: [null, null, null],
     incoming: g.stacks.map(() => 0),
     cleared: g.cleared,
+    clearedBy: g.clearedBy.slice(),
   };
 }
 
+// Everything an undo puts back (the undo and hint counters are not part of it).
 function snapshot() {
   const g = Play.g;
-  return { stacks: cloneStacks(g.stacks), tray: g.tray.map((s) => (s ? s.slice() : null)), cleared: g.cleared, rng: g.rng.state };
+  return {
+    stacks: cloneStacks(g.stacks),
+    blocks: cloneBlocks(g.blocks),
+    tray: g.tray.map((s) => (s ? s.slice() : null)),
+    cleared: g.cleared,
+    clearedBy: g.clearedBy.slice(),
+    moves: g.moves,
+    rng: g.rng.state,
+  };
 }
 
 function serializeGame() {
   const g = Play.g;
   return {
+    v: 2,
     level: g.level,
     attempt: g.attempt,
     stacks: g.stacks,
+    blocks: g.blocks,
     tray: g.tray,
     cleared: g.cleared,
+    clearedBy: g.clearedBy,
+    goals: g.goals,
+    moves: g.moves,
+    undos: g.undos,
+    hints: g.hints,
+    targets: g.targets || null,
     rng: g.rng.state,
-    history: Play.history.slice(-30),
+    history: Play.history.slice(-20),
   };
 }
 
@@ -58,6 +77,7 @@ function restoreGame(data) {
     const board = buildBoard(p.shape);
     if (!Array.isArray(data.stacks) || data.stacks.length !== board.cells.length) return null;
     if (!Array.isArray(data.tray) || data.tray.length !== 3) return null;
+    if (data.v !== 2) return null; // a v1 game in progress starts its level fresh
     const rng = makeRng(0);
     rng.state = data.rng;
     return {
@@ -66,8 +86,15 @@ function restoreGame(data) {
       params: p,
       board,
       stacks: data.stacks.map((s) => s.slice()),
+      blocks: Array.isArray(data.blocks) ? cloneBlocks(data.blocks) : board.cells.map(() => null),
       tray: data.tray.map((s) => (s ? s.slice() : null)),
       cleared: data.cleared || 0,
+      clearedBy: Array.isArray(data.clearedBy) ? data.clearedBy.slice() : [0, 0, 0, 0, 0, 0, 0],
+      goals: data.goals || null,
+      moves: data.moves || 0,
+      undos: data.undos === undefined ? UNDOS_PER_LEVEL : data.undos,
+      hints: data.hints === undefined ? HINTS_PER_LEVEL : data.hints,
+      targets: data.targets || null,
       rng,
     };
   } catch (e) {
@@ -127,6 +154,10 @@ function renderHome() {
   $('#art-caption').textContent = progressCaption(done, th);
   $('#play-label').textContent = t('play');
   $('#play-level').textContent = t('level') + ' ' + s.level;
+  const stars = Object.values(s.stars || {}).reduce((a, b) => a + b, 0);
+  const chip = $('#stars-total');
+  chip.hidden = !stars;
+  chip.innerHTML = ICONS.star + `<span>${stars}</span>`;
   const gifts = $('#btn-gifts');
   gifts.hidden = !GIFT.enabled;
   gifts.innerHTML = ICONS.gift + (s.giftsOpened ? `<span>${s.giftsOpened}</span>` : '');
@@ -146,6 +177,7 @@ function showHome() {
   Play.selected = -1;
   hideTouchDot();
   coach('');
+  showBanner('');
   $('#hud').hidden = true;
   const home = $('#home');
   home.hidden = false;
@@ -187,7 +219,9 @@ function enterGame() {
 
 function startLevel(level) {
   const s = App.save;
-  Play.g = newGame(level, s.attempts[level] || 0);
+  const attempt = s.attempts[level] || 0;
+  Play.g = newGame(level, attempt);
+  Play.g.targets = starTargets(level, attempt);
   Play.history = [];
   Play.state = 'play';
   Play.tut = level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
@@ -195,6 +229,28 @@ function startLevel(level) {
   writeSave(s);
   enterGame();
   if (Play.tut) setTimeout(startTutorial, 700);
+  else setTimeout(() => introduceLevel(Play.g), 450);
+}
+
+// The first level with a new rule explains it once; every level shows its goal.
+function introduceLevel(g) {
+  if (App.screen !== 'game' || Play.g !== g) return;
+  const s = App.save;
+  s.seen = s.seen || {};
+  const fresh = ['ice', 'goals', 'gifts'].find((k) => g.level >= TWIST_LEVEL[k] && !s.seen[k] &&
+    (k === 'goals' ? !!g.goals : g.blocks.some((b) => b && b.kind === (k === 'ice' ? 'ice' : 'gift'))));
+  if (fresh) {
+    s.seen[fresh] = true;
+    writeSave(s);
+    Modal.open(twistSheet(fresh, g, App.theme), { ok: () => { Modal.close(); showGoalBanner(g); } }, { kind: 'twist' });
+    return;
+  }
+  showGoalBanner(g);
+}
+
+function showGoalBanner(g) {
+  if (App.screen !== 'game' || Play.g !== g) return;
+  showBanner(goalBannerHtml(g, App.theme), 2800);
 }
 
 function continueGame() {
@@ -202,6 +258,7 @@ function continueGame() {
   if (s.game && s.game.level === s.level) {
     const g = restoreGame(s.game);
     if (g) {
+      if (!g.targets) g.targets = starTargets(g.level, g.attempt);
       Play.g = g;
       Play.history = Array.isArray(s.game.history) ? s.game.history : [];
       Play.state = 'play';
@@ -222,13 +279,21 @@ function restartLevel() {
 }
 
 function updateHud() {
-  if (!Play.g) return;
-  const goal = Play.g.params.goal;
-  const shown = Play.display ? Play.display.cleared : Play.g.cleared;
-  $('#hud-level').textContent = t('level') + ' ' + Play.g.level;
-  $('#progress-fill').style.width = Math.min(100, (100 * shown) / goal) + '%';
-  $('#progress-text').textContent = Math.min(shown, goal) + ' / ' + goal;
-  $('#btn-undo').disabled = !Play.history.length;
+  const g = Play.g;
+  if (!g) return;
+  const disp = Play.display;
+  const cleared = disp ? disp.cleared : g.cleared;
+  const clearedBy = disp ? disp.clearedBy : g.clearedBy;
+  $('#hud-level').textContent = t('level') + ' ' + g.level;
+  $('#progress-fill').style.width = (100 * levelProgress(g, clearedBy, cleared)) + '%';
+  $('#progress-text').innerHTML = goalChipsHtml(g, clearedBy, cleared, App.theme);
+  $('#undo-count').textContent = g.undos;
+  $('#hint-count').textContent = g.hints;
+  // dimmed, not disabled: a tap on an empty button says why nothing happens
+  $('#btn-undo').classList.toggle('empty', !Play.history.length || g.undos <= 0);
+  $('#btn-hint').classList.toggle('empty', g.hints <= 0);
+  const stars = starsFor(g.moves, g.targets);
+  $('#hud-stars').innerHTML = [1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}">${ICONS.star}</i>`).join('');
 }
 
 function dealIn(initial) {
@@ -246,7 +311,7 @@ function dealIn(initial) {
 
 function place(slot, cell, from) {
   const g = Play.g;
-  if (Play.busy || Play.state !== 'play' || !g.tray[slot] || !g.stacks[cell] || g.stacks[cell].length) return false;
+  if (Play.busy || Play.state !== 'play' || !g.tray[slot] || !g.stacks[cell] || !isFree(g.stacks, g.blocks, cell)) return false;
   Play.history.push(snapshot());
   if (Play.history.length > 50) Play.history.shift();
   Play.selected = -1;
@@ -257,12 +322,12 @@ function place(slot, cell, from) {
   const c = L.cells[cell];
   const start = from === 'tap' ? { x: L.slots[slot].x, y: L.slots[slot].y } : from;
   const res = applyMove(g, slot, cell);
-  Play.lastCell = cell;
+  Play.lastCell = cell; // read by the tests
   const disp = Play.display;
   disp.tray[slot] = null;
   disp.stacks[cell] = res.stack.slice();
-  const dur = from === 'tap' ? 320 : 150;
-  disp.drops[cell] = { t0: performance.now(), dur, dx: start.x - c.x, dy: start.y - c.y, arc: from === 'tap' ? 46 : 0 };
+  const dur = from === 'tap' ? 300 : 130;
+  disp.drops[cell] = { t0: performance.now(), dur, dx: start.x - c.x, dy: start.y - c.y, arc: from === 'tap' ? 46 : 0, bounce: true };
   Sound.drop();
   Haptics.light();
   Play.busy = true;
@@ -278,14 +343,15 @@ function place(slot, cell, from) {
     }
   }
   fxSchedule(performance.now() + dur, () => {
-    playEvents(Play, res.events, { onClear: onClearShown }, () => finishMove(res));
+    playEvents(Play, res.events, { onClear: onClearShown, onOpen: onOpenShown }, () => finishMove(res));
   });
   View.dirty = true;
   return true;
 }
 
-function onClearShown(n) {
-  Play.display.cleared += n;
+function onClearShown(e) {
+  Play.display.cleared += e.count;
+  Play.display.clearedBy[e.color] += e.count;
   updateHud();
   if (Play.tut && !Play.tut.cleared) {
     Play.tut.cleared = true;
@@ -294,12 +360,18 @@ function onClearShown(n) {
   }
 }
 
+function onOpenShown(e) {
+  if (e.kind === 'gift') updateHud();
+}
+
 function finishMove(res) {
   const g = Play.g;
   const disp = Play.display;
   disp.stacks = cloneStacks(g.stacks);
+  disp.blocks = cloneBlocks(g.blocks);
   disp.incoming = g.stacks.map(() => 0);
   disp.cleared = g.cleared;
+  disp.clearedBy = g.clearedBy.slice();
   if (res.dealt) dealIn(false);
   Play.busy = false;
   updateHud();
@@ -309,14 +381,17 @@ function finishMove(res) {
 
 function checkEnd() {
   if (Play.state !== 'play' || Play.busy || App.screen !== 'game') return;
-  if (Play.g.cleared >= Play.g.params.goal) onWin();
-  else if (boardIsFull(Play.g.stacks)) onFull();
+  if (levelDone(Play.g)) onWin();
+  else if (boardIsFull(Play.g.stacks, Play.g.blocks)) onFull();
 }
 
 function onWin() {
   const s = App.save;
   const level = Play.g.level;
+  const stars = starsFor(Play.g.moves, Play.g.targets);
   Play.state = 'won';
+  s.stars = s.stars || {};
+  s.stars[level] = Math.max(s.stars[level] || 0, stars);
   s.stats.wins++;
   s.level = level + 1;
   s.game = null;
@@ -333,12 +408,13 @@ function onWin() {
   coach('');
   setTimeout(() => {
     if (App.screen !== 'game') return;
-    Modal.open(winSheet(level, giftDue, App.theme), {
+    Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves), {
       next: () => { Modal.close(); startLevel(App.save.level); },
       home: () => { Modal.close(); showHome(); },
       gift: () => openGift(giftDue, level, true),
     }, { kind: 'win' });
-  }, 1000);
+    for (let i = 0; i < stars; i++) setTimeout(() => Sound.star(i), 350 + i * 260);
+  }, 900);
 }
 
 function onFull() {
@@ -348,7 +424,7 @@ function onFull() {
   Haptics.medium();
   setTimeout(() => {
     if (App.screen !== 'game' || Play.state !== 'full') return;
-    Modal.open(fullSheet(Play.history.length > 0), {
+    Modal.open(fullSheet(Play.history.length > 0 && Play.g.undos > 0, Play.g.undos), {
       undo: () => { Modal.close(); doUndo(); },
       retry: () => { Modal.close(); restartLevel(); },
     }, { kind: 'full' });
@@ -356,16 +432,25 @@ function onFull() {
 }
 
 function doUndo() {
+  if (Play.busy) fastForward();
   if (Play.busy || !Play.g) return;
+  const g = Play.g;
+  if (g.undos <= 0) {
+    toast(t('noUndosLeft'));
+    return;
+  }
   const snap = Play.history.pop();
   if (!snap) {
     toast(t('noUndo'));
     return;
   }
-  const g = Play.g;
+  g.undos--;
   g.stacks = snap.stacks.map((s) => s.slice());
+  g.blocks = cloneBlocks(snap.blocks);
   g.tray = snap.tray.map((s) => (s ? s.slice() : null));
   g.cleared = snap.cleared;
+  g.clearedBy = snap.clearedBy.slice();
+  g.moves = snap.moves;
   g.rng.state = snap.rng;
   Play.state = 'play';
   Play.selected = -1;
@@ -379,9 +464,17 @@ function doUndo() {
 }
 
 function doHint() {
+  if (Play.busy) fastForward();
   if (Play.busy || Play.state !== 'play') return;
-  const m = bestMove(Play.g.stacks, Play.g.board.neighbors, Play.g.tray);
+  if (Play.g.hints <= 0) {
+    toast(t('noHintsLeft'));
+    return;
+  }
+  const m = bestMove(Play.g);
   if (!m) return;
+  Play.g.hints--;
+  updateHud();
+  saveNow();
   Play.selected = -1;
   Play.hint = { slot: m.slot, cell: m.cell, t0: performance.now() };
   showTouchDot(m.slot, m.cell, 3900);
@@ -391,11 +484,20 @@ function doHint() {
 function startTutorial() {
   if (!Play.tut || App.screen !== 'game' || Play.history.length) return;
   coach(t('tut1'));
-  const m = bestMove(Play.g.stacks, Play.g.board.neighbors, Play.g.tray);
+  const m = bestMove(Play.g);
   if (m) showTouchDot(m.slot, m.cell);
 }
 
 // ---------- touch input ----------
+
+// Finishes running animations at once, so the next stack can be grabbed right away.
+function fastForward() {
+  if (!Play.busy) return;
+  fxFlush();
+  const disp = Play.display;
+  disp.drops = disp.drops.map(() => null);
+  View.dirty = true;
+}
 
 function onPointerDown(e) {
   Sound.unlock();
@@ -406,7 +508,9 @@ function onPointerDown(e) {
     Play.hint = null;
     hideTouchDot();
   }
-  if (Play.busy) return;
+  showBanner('');
+  if (Play.busy) fastForward();
+  if (Play.busy || Play.state !== 'play') return;
   const slot = hitSlot(x, y);
   if (slot >= 0 && Play.display.tray[slot]) {
     Play.display.deals[slot] = null; // grabbing a stack that is still sliding in is fine
@@ -416,8 +520,8 @@ function onPointerDown(e) {
     return;
   }
   if (Play.selected >= 0) {
-    const cell = nearestCell(x, y, View.L.s * 1.0);
-    if (cell >= 0 && !Play.g.stacks[cell].length) {
+    const cell = nearestFreeCell(Play.g, x, y, View.L.s * 1.2);
+    if (cell >= 0) {
       place(Play.selected, cell, 'tap');
       return;
     }
@@ -433,15 +537,20 @@ function onPointerMove(e) {
   d.y = e.clientY;
   if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) > 9) {
     d.moved = true;
+    // lift off from the tray: the stack glides from its slot to the finger
+    const p = View.L.slots[d.slot];
+    d.vx = p.x;
+    d.vy = p.y;
     Play.selected = -1;
     if (Play.tut) hideTouchDot();
     Sound.pick();
   }
   if (d.moved) {
-    const aim = dragAim(d);
-    const cell = nearestCell(aim.x, aim.y, View.L.s * 1.0);
-    const target = cell >= 0 && !Play.g.stacks[cell].length ? cell : -1;
-    if (target !== d.target && target >= 0) Haptics.light();
+    const target = snapTarget(Play.g, d);
+    if (target !== d.target && target >= 0) {
+      Sound.snap();
+      Haptics.light();
+    }
     d.target = target;
   }
   View.dirty = true;
@@ -452,8 +561,15 @@ function onPointerUp(e) {
   if (!d || e.pointerId !== d.id) return;
   Play.drag = null;
   if (d.moved) {
-    if (d.target >= 0) place(d.slot, d.target, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
-    else Sound.tap();
+    if (d.target >= 0) {
+      place(d.slot, d.target, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
+    } else {
+      // glide back to the tray
+      const p = View.L.slots[d.slot];
+      const from = d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy };
+      Play.display.deals[d.slot] = { t0: performance.now(), dur: 260, dx: from.x - p.x, dy: from.y - p.y, back: true };
+      Sound.tap();
+    }
   } else {
     Play.selected = Play.selected === d.slot ? -1 : d.slot;
     Sound.pick();

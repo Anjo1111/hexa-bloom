@@ -88,5 +88,8 @@ const Sound = (() => {
     tap() { bell(note(12), 0.07, 0.07); },
     undo() { [7, 0].forEach((s, i) => bell(note(s), 0.12, 0.08, i * 0.06)); },
     gift() { [12, 16, 19, 24, 28].forEach((s, i) => bell(note(s), 0.8, 0.1, i * 0.12)); },
+    ice() { [24, 31, 28].forEach((s, i) => bell(note(s), 0.35, 0.07, i * 0.05)); },
+    snap() { bell(note(19), 0.05, 0.05); },
+    star(i) { bell(note([12, 16, 19][Math.min(i, 2)] + 12), 0.5, 0.11); },
   };
 })();

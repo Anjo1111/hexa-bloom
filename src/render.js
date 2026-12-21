@@ -20,6 +20,8 @@ const View = {
   dirty: true,
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   shadowSprite: null,
+  sprites: new Map(),
+  styleOverride: null,
 };
 
 function initView(canvas) {
@@ -31,6 +33,7 @@ function setViewTheme(theme) {
   View.theme = theme;
   View.shades = tileShades(theme);
   View.shadowSprite = null;
+  View.sprites.clear();
   View.dirty = true;
 }
 
@@ -59,6 +62,7 @@ function resizeCanvas() {
   View.canvas.height = Math.round(h * scale);
   View.canvas.style.width = w + 'px';
   View.canvas.style.height = h + 'px';
+  View.sprites.clear();
   View.dirty = true;
 }
 
@@ -194,19 +198,216 @@ function drawLabel(ctx, cx, cy, r, text, shade) {
   ctx.restore();
 }
 
-// A whole stack with its base at (cx, cy).
+// ---- tile styles, pre-rendered as sprites (one per colour and size) ----
+//   soft    matte tiles with a soft light gradient and a rim light (A)
+//   candy   saturated, glossy highlight like Candy Crush (B)
+//   crystal frosted glass with facets and a white rim (C)
+//   flat    paper look, no gradients
+
+const WHITE = [255, 255, 255];
+const INK = [20, 16, 40];
+
+function tileStyle() {
+  return View.styleOverride || View.theme.tileStyle || 'soft';
+}
+
+function getTileSprites(ci, r, th) {
+  const style = tileStyle();
+  const key = ci + '|' + r.toFixed(2) + '|' + th.toFixed(2) + '|' + style + '|' + View.dpr;
+  let sp = View.sprites.get(key);
+  if (!sp) {
+    sp = buildTileSprites(ci, r, th, style);
+    View.sprites.set(key, sp);
+  }
+  return sp;
+}
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * View.dpr));
+  c.height = Math.max(1, Math.ceil(h * View.dpr));
+  const g = c.getContext('2d');
+  g.scale(View.dpr, View.dpr);
+  return { c, g };
+}
+
+function buildTileSprites(ci, r, th, style) {
+  const pad = 3;
+  const hy = r * HEXK[1].y;
+  const w = 2 * r + 2 * pad;
+  const fh = 2 * hy + 2 * pad;
+  const bh = hy + th + 2 * pad;
+  const face = makeCanvas(w, fh);
+  paintFace(face.g, w / 2, fh / 2, r, ci, style);
+  const band = makeCanvas(w, bh);
+  paintBand(band.g, w / 2, pad, r, th, ci, style);
+  return { face: face.c, band: band.c, w, fh, bh, pad };
+}
+
+function backEdges(g, cx, cy, r) {
+  g.beginPath();
+  g.moveTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y);
+  g.lineTo(cx + r * HEXK[4].x, cy + r * HEXK[4].y);
+  g.lineTo(cx + r * HEXK[5].x, cy + r * HEXK[5].y);
+  g.lineTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y);
+}
+
+function paintFace(g, cx, cy, r, ci, style) {
+  const base = hexToRgb(View.theme.palette[ci]);
+  const hy = r * HEXK[1].y;
+  g.lineJoin = 'round';
+  g.beginPath();
+  pathHex(g, cx, cy, r);
+  if (style === 'flat') {
+    g.fillStyle = rgbStr(base);
+    g.fill();
+    return;
+  }
+  if (style === 'candy') {
+    const grad = g.createLinearGradient(cx, cy - hy, cx, cy + hy);
+    grad.addColorStop(0, rgbStr(mixRgb(base, WHITE, 0.3)));
+    grad.addColorStop(0.55, rgbStr(base));
+    grad.addColorStop(1, rgbStr(mixRgb(base, INK, 0.14)));
+    g.fillStyle = grad;
+    g.fill();
+    g.save();
+    g.beginPath();
+    pathHex(g, cx, cy, r * 0.95);
+    g.clip();
+    const gl = g.createLinearGradient(cx, cy - hy, cx, cy + hy * 0.1);
+    gl.addColorStop(0, 'rgba(255,255,255,0.62)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gl;
+    g.beginPath();
+    g.ellipse(cx - r * 0.1, cy - hy * 0.42, r * 0.66, hy * 0.46, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    backEdges(g, cx, cy, r * 0.94);
+    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.lineWidth = Math.max(1, r * 0.06);
+    g.stroke();
+    return;
+  }
+  if (style === 'crystal') {
+    const grad = g.createRadialGradient(cx - r * 0.28, cy - hy * 0.4, r * 0.05, cx, cy, r * 1.05);
+    grad.addColorStop(0, rgbStr(mixRgb(base, WHITE, 0.7)));
+    grad.addColorStop(0.45, rgbStr(mixRgb(base, WHITE, 0.25)));
+    grad.addColorStop(1, rgbStr(mixRgb(base, INK, 0.1)));
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.26)';
+    g.lineWidth = Math.max(0.6, r * 0.025);
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      g.moveTo(cx + r * 0.7 * HEXK[i].x, cy + r * 0.7 * HEXK[i].y);
+      g.lineTo(cx + r * 0.94 * HEXK[i].x, cy + r * 0.94 * HEXK[i].y);
+    }
+    g.stroke();
+    g.beginPath();
+    pathHex(g, cx, cy, r * 0.7);
+    g.strokeStyle = 'rgba(255,255,255,0.38)';
+    g.lineWidth = Math.max(0.8, r * 0.03);
+    g.stroke();
+    g.beginPath();
+    pathHex(g, cx, cy, r * 0.95);
+    g.strokeStyle = 'rgba(255,255,255,0.75)';
+    g.lineWidth = Math.max(1, r * 0.05);
+    g.stroke();
+    // sparkle
+    const sx = cx + r * 0.32;
+    const sy = cy - hy * 0.3;
+    const sr = r * 0.13;
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath();
+    g.moveTo(sx, sy - sr);
+    g.quadraticCurveTo(sx, sy, sx + sr, sy);
+    g.quadraticCurveTo(sx, sy, sx, sy + sr);
+    g.quadraticCurveTo(sx, sy, sx - sr, sy);
+    g.quadraticCurveTo(sx, sy, sx, sy - sr);
+    g.fill();
+    return;
+  }
+  // soft
+  const grad = g.createLinearGradient(cx - r * 0.6, cy - hy, cx + r * 0.6, cy + hy);
+  grad.addColorStop(0, rgbStr(mixRgb(base, WHITE, 0.22)));
+  grad.addColorStop(0.6, rgbStr(base));
+  grad.addColorStop(1, rgbStr(mixRgb(base, INK, 0.08)));
+  g.fillStyle = grad;
+  g.fill();
+  backEdges(g, cx, cy, r * 0.93);
+  g.strokeStyle = 'rgba(255,255,255,0.42)';
+  g.lineWidth = Math.max(1, r * 0.055);
+  g.stroke();
+}
+
+function paintBand(g, cx, cy, r, th, ci, style) {
+  const base = hexToRgb(View.theme.palette[ci]);
+  const hy = r * HEXK[1].y;
+  g.beginPath();
+  g.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y);
+  g.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y);
+  g.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y);
+  g.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y);
+  g.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y + th);
+  g.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y + th);
+  g.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y + th);
+  g.lineTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y + th);
+  g.closePath();
+  const side = View.theme.tile.side;
+  let top;
+  let bottom;
+  if (style === 'flat') {
+    top = bottom = mixRgb(base, INK, side);
+  } else if (style === 'candy') {
+    top = mixRgb(base, INK, 0.12);
+    bottom = mixRgb(base, INK, 0.36);
+  } else if (style === 'crystal') {
+    top = mixRgb(base, WHITE, 0.12);
+    bottom = mixRgb(base, INK, 0.28);
+  } else {
+    top = mixRgb(base, INK, side * 0.9);
+    bottom = mixRgb(base, INK, side * 1.35);
+  }
+  const grad = g.createLinearGradient(0, cy, 0, cy + hy + th);
+  grad.addColorStop(0, rgbStr(top));
+  grad.addColorStop(1, rgbStr(bottom));
+  g.fillStyle = grad;
+  g.fill();
+  if (style === 'candy' || style === 'crystal') {
+    g.beginPath();
+    g.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y + 0.8);
+    g.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y + 0.8);
+    g.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y + 0.8);
+    g.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y + 0.8);
+    g.strokeStyle = style === 'candy' ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.5)';
+    g.lineWidth = Math.max(0.8, r * 0.03);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(cx + r * HEXK[0].x, cy + r * HEXK[0].y + th);
+  g.lineTo(cx + r * HEXK[1].x, cy + r * HEXK[1].y + th);
+  g.lineTo(cx + r * HEXK[2].x, cy + r * HEXK[2].y + th);
+  g.lineTo(cx + r * HEXK[3].x, cy + r * HEXK[3].y + th);
+  g.strokeStyle = rgbStr(mixRgb(base, INK, 0.55), 0.5);
+  g.lineWidth = Math.max(0.8, r * 0.025);
+  g.stroke();
+}
+
+// A whole stack with its base at (cx, cy), drawn from the sprites.
 function drawStack(ctx, cx, cy, r, th, stack, opts) {
   const n = stack.length;
   if (!n) return;
-  const shades = View.shades;
   if (opts && opts.shadow) drawShadow(ctx, cx, cy, r, opts.shadow);
-  for (let i = 0; i < n; i++) drawBand(ctx, cx, cy - (i + 1) * th, r, th, shades[stack[i]]);
+  for (let i = 0; i < n; i++) {
+    const sp = getTileSprites(stack[i], r, th);
+    ctx.drawImage(sp.band, cx - sp.w / 2, cy - (i + 1) * th - sp.pad, sp.w, sp.bh);
+  }
   const topY = cy - n * th;
-  const shade = shades[stack[n - 1]];
-  drawFace(ctx, cx, topY, r, shade);
+  const top = getTileSprites(stack[n - 1], r, th);
+  ctx.drawImage(top.face, cx - top.w / 2, topY - top.fh / 2, top.w, top.fh);
   if (opts && opts.label) {
     const run = topRun(stack);
-    if (run > 1) drawLabel(ctx, cx, topY, r, String(run), shade);
+    if (run > 1) drawLabel(ctx, cx, topY, r, String(run), View.shades[stack[n - 1]]);
   }
 }
 
@@ -241,8 +442,13 @@ function renderFrame(game, now) {
   const disp = game.display;
   const pulse = 0.5 + 0.5 * Math.sin(now / 260);
 
-  // Honeycomb plate under the board
+  // Raised honeycomb platform under the board
   if (T.plate !== 'rgba(0,0,0,0)') {
+    const slab = L.s * 0.2;
+    ctx.beginPath();
+    for (const c of L.cells) pathHex(ctx, c.x, c.y + slab, L.s * 1.08);
+    ctx.fillStyle = T.plateSide || 'rgba(0,0,0,0.12)';
+    ctx.fill();
     ctx.beginPath();
     for (const c of L.cells) pathHex(ctx, c.x, c.y, L.s * 1.08);
     ctx.fillStyle = T.plate;
@@ -260,7 +466,12 @@ function renderFrame(game, now) {
     ctx.strokeStyle = T.socketEdge;
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    if (choosing && !disp.stacks[i].length && !disp.incoming[i]) {
+    // inset look: shade along the back edges
+    backEdges(ctx, c.x, c.y + 1.2, L.s * 0.88);
+    ctx.strokeStyle = T.dark ? 'rgba(0,0,0,0.22)' : 'rgba(60,40,100,0.08)';
+    ctx.lineWidth = Math.max(1.5, L.s * 0.05);
+    ctx.stroke();
+    if (choosing && isFree(disp.stacks, disp.blocks, i) && !disp.incoming[i]) {
       ctx.beginPath();
       pathHex(ctx, c.x, c.y, L.s * 0.93);
       ctx.globalAlpha = 0.25 + 0.3 * pulse;
@@ -288,17 +499,22 @@ function renderFrame(game, now) {
     ctx.globalAlpha = 1;
   }
 
-  // Stacks, back to front
+  // Stacks and blocked fields, back to front
   for (const i of L.order) {
+    const c = L.cells[i];
+    const block = disp.blocks && disp.blocks[i];
+    if (block) {
+      drawBlock(ctx, c.x + blockShake(i, now), c.y, L.s, block);
+      continue;
+    }
     const st = disp.stacks[i];
     if (!st.length) continue;
-    const c = L.cells[i];
     let x = c.x;
     let y = c.y;
     const drop = disp.drops[i];
     if (drop) {
       const t = Math.min(1, (now - drop.t0) / drop.dur);
-      const e = easeOutCubic(t);
+      const e = drop.bounce ? easeOutBack(t) : easeOutCubic(t);
       x += drop.dx * (1 - e);
       y += drop.dy * (1 - e) - Math.sin(Math.PI * t) * drop.arc;
       if (t >= 1) disp.drops[i] = null;
@@ -331,22 +547,206 @@ function renderFrame(game, now) {
   drawConfetti(ctx, now);
 }
 
-// The cell under the pointer is the target. A finger gets a small upward nudge,
-// because a touch registers a little below the point people aim at.
+// ---- dragging ----
+// Under a finger the stack floats above the finger so it stays visible, and you aim
+// with the stack you see. With a mouse you aim with the pointer itself.
+const LIFT_TOUCH = 0.9; // in cell sizes
+const SNAP_REACH = 1.45; // a free cell this close catches the stack
+const SNAP_KEEP = 0.3; // the current cell is kept until another is this much closer
+
 function dragAim(d) {
-  return { x: d.x, y: d.y - (d.touch ? View.L.s * 0.2 : 0) };
+  return { x: d.x, y: d.y - (d.touch ? View.L.s * LIFT_TOUCH : 0) };
 }
 
-// Where the dragged stack is drawn: over a free cell it sits right on that cell, so
-// what you see is where it lands. Elsewhere it follows the pointer; under a finger it
-// floats a little higher so the finger does not hide it.
+// Where the dragged stack is drawn: on its target cell (slightly lifted) once it has
+// one, otherwise where you aim (a mouse holds the stack a little below its base).
 function dragBase(d) {
   const L = View.L;
   if (d.target >= 0) {
     const c = L.cells[d.target];
     return { x: c.x, y: c.y - L.s * 0.1 };
   }
-  return { x: d.x, y: d.y + (d.touch ? -L.s * 0.9 : L.s * 0.3) };
+  const a = dragAim(d);
+  return { x: a.x, y: a.y + (d.touch ? 0 : L.s * 0.3) };
+}
+
+function cellDistance(i, x, y) {
+  const c = View.L.cells[i];
+  const dx = c.x - x;
+  const dy = (c.y - y) / TILT;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+// The free cell nearest to where the player aims, or -1 when none is within reach.
+function snapTarget(g, d) {
+  const L = View.L;
+  const a = dragAim(d);
+  let best = -1;
+  let bestD = Infinity;
+  let curD = Infinity;
+  for (let i = 0; i < L.cells.length; i++) {
+    if (!isFree(g.stacks, g.blocks, i)) continue;
+    const dist = cellDistance(i, a.x, a.y);
+    if (i === d.target) curD = dist;
+    if (dist < bestD) {
+      bestD = dist;
+      best = i;
+    }
+  }
+  const reach = L.s * SNAP_REACH;
+  const keep = L.s * SNAP_KEEP;
+  if (d.target >= 0 && curD < reach + keep && curD <= bestD + keep) return d.target;
+  return bestD < reach ? best : -1;
+}
+
+function nearestFreeCell(g, x, y, maxDist) {
+  let best = -1;
+  let bestD = maxDist;
+  for (let i = 0; i < View.L.cells.length; i++) {
+    if (!isFree(g.stacks, g.blocks, i)) continue;
+    const dist = cellDistance(i, x, y);
+    if (dist < bestD) {
+      bestD = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// ---- blocked fields ----
+
+function blockShake(i, now) {
+  const c = View.L.cells[i];
+  for (const b of FX.bursts) {
+    if (b.kind !== 'shake' || b.x !== c.x || b.y !== c.y) continue;
+    const t = (now - b.t0) / b.dur;
+    if (t >= 0 && t < 1) return Math.sin(t * 34) * 3 * (1 - t);
+  }
+  return 0;
+}
+
+function drawBlock(ctx, x, y, s, block) {
+  if (block.kind === 'ice') drawIce(ctx, x, y, s);
+  else drawPresent(ctx, x, y, s, block.hp);
+}
+
+// A frosted slab with a snowflake: one clear next to it melts it.
+function drawIce(ctx, x, y, s) {
+  const r = s * 0.9;
+  const th = s * 0.26;
+  ctx.save();
+  ctx.beginPath();
+  pathHex(ctx, x, y, r);
+  ctx.fillStyle = 'rgba(70,120,170,0.28)';
+  ctx.fill();
+  drawBand(ctx, x, y - th, r, th, { side: '#8FC3E6', edge: 'rgba(255,255,255,0.7)' });
+  const top = y - th;
+  ctx.beginPath();
+  pathHex(ctx, x, top, r);
+  const g = ctx.createLinearGradient(x - r, top - r * TILT, x + r, top + r * TILT);
+  g.addColorStop(0, '#FFFFFF');
+  g.addColorStop(0.55, '#DDF1FF');
+  g.addColorStop(1, '#B4DDF7');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, s * 0.035);
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.stroke();
+  // frost streaks
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.62, top - r * 0.12);
+  ctx.lineTo(x - r * 0.38, top - r * 0.42);
+  ctx.moveTo(x + r * 0.42, top + r * 0.38);
+  ctx.lineTo(x + r * 0.58, top + r * 0.18);
+  ctx.stroke();
+  // snowflake
+  const arm = s * 0.36;
+  ctx.strokeStyle = '#5FA8D8';
+  ctx.lineWidth = Math.max(1.4, s * 0.06);
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 + Math.PI / 6;
+    const ex = x + Math.cos(a) * arm;
+    const ey = top + Math.sin(a) * arm * TILT;
+    ctx.moveTo(x, top);
+    ctx.lineTo(ex, ey);
+    const bx = x + Math.cos(a) * arm * 0.58;
+    const by = top + Math.sin(a) * arm * 0.58 * TILT;
+    for (const side of [-1, 1]) {
+      const b = a + side * 0.75;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(b) * arm * 0.32, by + Math.sin(b) * arm * 0.32 * TILT);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A wrapped box: the first clear next to it loosens the bow, the second opens it.
+function drawPresent(ctx, x, y, s, hp) {
+  const a = s * 1.04; // box side
+  const w = a;
+  const depth = a * TILT * 0.8;
+  const hgt = a * 0.5;
+  const lift = hp >= 2 ? 0 : s * 0.12;
+  const front = y + depth / 2;
+  const topFront = front - hgt;
+  const left = x - w / 2;
+  ctx.save();
+  // shadow
+  ctx.beginPath();
+  ctx.ellipse(x, y + depth * 0.15, w * 0.62, depth * 0.62, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fill();
+  // front face
+  const fg = ctx.createLinearGradient(0, topFront, 0, front);
+  fg.addColorStop(0, '#C0283C');
+  fg.addColorStop(1, '#8E1626');
+  ctx.fillStyle = fg;
+  roundRect(ctx, left, topFront, w, hgt, s * 0.06);
+  ctx.fill();
+  // ribbon down the front
+  const rib = w * 0.16;
+  ctx.fillStyle = '#E0AE2A';
+  ctx.fillRect(x - rib / 2, topFront, rib, hgt);
+  // lid (top face), raised a little once it has been hit
+  const lidTop = topFront - depth - lift;
+  const lidBottom = topFront - lift;
+  if (lift) {
+    ctx.fillStyle = '#7A1020';
+    ctx.fillRect(left, lidBottom, w, lift + 1);
+  }
+  const lg = ctx.createLinearGradient(left, lidTop, left + w, lidBottom);
+  lg.addColorStop(0, '#F0566A');
+  lg.addColorStop(1, '#D02E44');
+  ctx.fillStyle = lg;
+  roundRect(ctx, left - s * 0.03, lidTop, w + s * 0.06, depth, s * 0.08);
+  ctx.fill();
+  ctx.fillStyle = '#F4C430';
+  ctx.fillRect(x - rib / 2, lidTop, rib, depth);
+  ctx.fillRect(left - s * 0.03, lidTop + depth / 2 - rib * 0.4, w + s * 0.06, rib * 0.8);
+  // bow
+  if (hp >= 2) {
+    const bx = x;
+    const by = lidTop + depth / 2;
+    ctx.fillStyle = '#FFD45C';
+    ctx.strokeStyle = '#C8921A';
+    ctx.lineWidth = Math.max(1, s * 0.035);
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(bx + side * s * 0.2, by - s * 0.1, s * 0.2, s * 0.12, side * -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(bx, by - s * 0.06, s * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawTray(ctx, game, now, pulse) {
@@ -375,15 +775,26 @@ function drawTray(ctx, game, now, pulse) {
     }
     const st = disp.tray[i];
     if (!st || (game.drag && game.drag.moved && game.drag.slot === i)) continue;
+    let x = p.x;
     let y = p.y;
+    let r = L.tr;
+    let th = L.tth;
     const deal = disp.deals[i];
     if (deal) {
       const t = Math.max(0, Math.min(1, (now - deal.t0) / deal.dur));
-      y += (1 - easeOutBack(t)) * (L.trayH + View.safe.bottom);
+      if (deal.back) {
+        const e = easeOutCubic(t);
+        x += deal.dx * (1 - e);
+        y += deal.dy * (1 - e);
+        r = L.tr + (L.r - L.tr) * (1 - e);
+        th = L.tth + (L.th - L.tth) * (1 - e);
+      } else {
+        y += (1 - easeOutBack(t)) * (L.trayH + View.safe.bottom);
+      }
       if (t >= 1) disp.deals[i] = null;
     }
     if (i === game.selected) y -= 12 + 3 * pulse;
-    drawStack(ctx, p.x, y, L.tr, L.tth, st, { shadow: 0.7 });
+    drawStack(ctx, x, y, r, th, st, { shadow: 0.7 });
   }
 }
 
@@ -420,19 +831,6 @@ function hitSlot(x, y) {
   for (let i = 0; i < 3; i++) {
     const d = Math.abs(x - L.slots[i].x);
     if (d < L.spacing / 2 && d < bestD) { best = i; bestD = d; }
-  }
-  return best;
-}
-
-function nearestCell(x, y, maxDist) {
-  const L = View.L;
-  let best = -1;
-  let bestD = maxDist * maxDist;
-  for (let i = 0; i < L.cells.length; i++) {
-    const dx = L.cells[i].x - x;
-    const dy = (L.cells[i].y - y) / TILT;
-    const d = dx * dx + dy * dy;
-    if (d < bestD) { bestD = d; best = i; }
   }
   return best;
 }

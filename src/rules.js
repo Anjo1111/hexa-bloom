@@ -7,6 +7,10 @@
 // When a stack ends with CLEAR_AT or more tiles of one colour, those tiles disappear.
 // Every move and clear can uncover a new top colour, so the check repeats until
 // nothing changes.
+//
+// Blocked fields (v2): `blocks[i]` is null or { kind: 'ice' | 'gift', hp }. A blocked
+// field takes no stack. Every clear right next to it takes 1 hp; at 0 it opens.
+// Ice has 1 hp, a present 2 (and gives an extra undo when it opens).
 
 const CLEAR_AT = 10;
 
@@ -37,18 +41,23 @@ function cloneStacks(stacks) {
   return stacks.map((s) => s.slice());
 }
 
+function cloneBlocks(blocks) {
+  return blocks ? blocks.map((b) => (b ? { kind: b.kind, hp: b.hp } : null)) : null;
+}
+
 function transferTop(stacks, from, to, count) {
   const src = stacks[from];
   const moved = src.splice(src.length - count, count);
   for (const c of moved) stacks[to].push(c);
 }
 
-// Resolves the board after a stack lands on `start`. Changes `stacks` in place.
-// Returns the events in order (for animation) and the number of tiles cleared.
-function resolveBoard(stacks, neighbors, start) {
+// Resolves the board after stacks land on `start` (a cell or a list of cells).
+// Changes `stacks` and `blocks` in place. Returns the events in order (for the
+// animation) and the number of tiles cleared.
+function resolveBoard(stacks, neighbors, start, blocks) {
   const events = [];
   let cleared = 0;
-  const queue = [start];
+  const queue = Array.isArray(start) ? start.slice() : [start];
   let guard = 0;
   while (queue.length && guard++ < 10000) {
     const x = queue.shift();
@@ -63,13 +72,24 @@ function resolveBoard(stacks, neighbors, start) {
         sx.length -= run;
         events.push({ type: 'clear', cell: x, color, count: run });
         cleared += run;
+        if (blocks) {
+          for (const n of neighbors[x]) {
+            const b = blocks[n];
+            if (!b) continue;
+            b.hp -= 1;
+            if (b.hp <= 0) {
+              blocks[n] = null;
+              events.push({ type: 'open', cell: n, kind: b.kind });
+            } else {
+              events.push({ type: 'hit', cell: n, kind: b.kind, hp: b.hp });
+            }
+          }
+        }
         if (sx.length) queue.unshift(x);
       }
       continue;
     }
 
-    // Two or more matching neighbours all pour into this stack. With exactly one,
-    // tiles go to the single-colour stack, else to the bigger one, else here.
     let best = x;
     if (matches.length === 1) {
       const n = matches[0];
@@ -97,13 +117,17 @@ function resolveBoard(stacks, neighbors, start) {
   return { events, cleared };
 }
 
-function emptyCells(stacks) {
+function isFree(stacks, blocks, i) {
+  return !stacks[i].length && !(blocks && blocks[i]);
+}
+
+function emptyCells(stacks, blocks) {
   const list = [];
-  for (let i = 0; i < stacks.length; i++) if (!stacks[i].length) list.push(i);
+  for (let i = 0; i < stacks.length; i++) if (isFree(stacks, blocks, i)) list.push(i);
   return list;
 }
 
-function boardIsFull(stacks) {
-  for (const s of stacks) if (!s.length) return false;
+function boardIsFull(stacks, blocks) {
+  for (let i = 0; i < stacks.length; i++) if (isFree(stacks, blocks, i)) return false;
   return true;
 }

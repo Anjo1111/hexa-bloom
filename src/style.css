@@ -75,6 +75,20 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .round-btn:active { transform: scale(.92); }
 .round-btn:disabled { opacity: .35; }
 .round-btn svg { width: 25px; height: 25px; }
+.round-btn { position: relative; }
+.round-btn .ico { display: grid; place-items: center; font-style: normal; }
+.badge {
+  position: absolute; top: -5px; right: -5px;
+  min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--accent-text);
+  font-size: 13px; font-weight: 900; line-height: 22px; text-align: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2);
+  font-variant-numeric: tabular-nums;
+}
+.round-btn.empty .ico { opacity: .4; }
+.round-btn.empty .badge { background: rgba(128,128,128,.85); }
 
 /* ---------- HUD ---------- */
 .hud {
@@ -111,7 +125,35 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   min-width: 78px; text-align: right;
   font-weight: 800; font-size: 17px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.hud-stars { display: flex; gap: 1px; flex: none; }
+.hud-stars i { width: 19px; height: 19px; color: var(--track); transition: color .4s, transform .4s var(--ease); }
+.hud-stars i.on { color: #F4C430; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
+.hud-stars svg, .win-stars svg, .stars-total svg { width: 100%; height: 100%; display: block; }
+.goal-chips { display: inline-flex; gap: 8px; vertical-align: middle; }
+.goal-chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.goal-chip .swatch { flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.2)); }
+.goal-chip.done { opacity: .55; }
+.goal-chip.big { font-size: 26px; gap: 6px; margin: 0 8px; }
+
+/* ---------- level banner ---------- */
+.banner {
+  position: fixed; left: 0; right: 0; z-index: 6;
+  margin: 0 auto;
+  width: max-content; max-width: calc(100% - 40px);
+  padding: 12px 22px 13px;
+  border-radius: 24px;
+  text-align: center;
+  opacity: 0; transform: translateY(-8px) scale(.96);
+  transition: opacity .3s, transform .35s var(--ease);
+  pointer-events: none;
+}
+.banner.show { opacity: 1; transform: none; }
+.banner-title { font-size: 24px; font-weight: 900; letter-spacing: -.2px; }
+.banner-sub { font-size: 16px; font-weight: 800; color: var(--accent-2); margin-top: 1px; }
+.banner-goal { font-size: 17px; font-weight: 800; margin-top: 4px; }
+.banner-chips { display: flex; gap: 14px; justify-content: center; margin-top: 6px; font-size: 19px; }
 
 /* ---------- coach marks ---------- */
 .coach {
@@ -186,7 +228,13 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .play-btn small { font-size: 16px; font-weight: 800; opacity: .9; }
 .play-btn:active { transform: scale(.97); }
-.home-row { display: flex; gap: 14px; }
+.home-row { display: flex; gap: 14px; align-items: center; }
+.stars-total {
+  display: flex; align-items: center; gap: 6px;
+  height: 52px; padding: 0 18px; border-radius: 26px;
+  font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums;
+}
+.stars-total svg { width: 22px; height: 22px; color: #F4C430; }
 .chip-btn {
   height: 54px; min-width: 54px; padding: 0 18px;
   border-radius: 27px;
@@ -233,6 +281,18 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sheet p { margin: 6px 0; font-size: 19px; line-height: 1.42; color: var(--card-soft); }
 .sheet .big-emoji { font-size: 54px; line-height: 1; margin-bottom: 6px; }
 .sheet .note { font-size: 15px; }
+.sheet .small-note { font-size: 16px; margin-top: -2px; }
+.win-stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 0 0 6px; }
+.win-stars i { width: 52px; height: 52px; color: rgba(128,128,128,.22); }
+.win-stars i:nth-child(2) { width: 66px; height: 66px; margin-bottom: 8px; }
+.win-stars i.on { color: #F4C430; filter: drop-shadow(0 3px 4px rgba(180,120,0,.35)); }
+.win-stars.animate i.on { animation: star-pop .55s var(--ease) both; animation-delay: var(--d); }
+@keyframes star-pop {
+  0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+.twist-art { display: flex; justify-content: center; align-items: center; min-height: 96px; margin: 2px 0 8px; }
 .btn {
   display: block; width: 100%;
   height: 62px; margin-top: 12px;
