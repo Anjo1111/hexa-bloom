@@ -12,6 +12,9 @@ function bindUi() {
   tap('#btn-hint', doHint);
   tap('#btn-settings', openSettings);
   tap('#btn-gifts', openAlbum);
+  tap('#btn-levels', openLevels);
+  tap('#btn-stats', openStats);
+  document.addEventListener('pointerdown', noteInput, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
   const c = View.canvas;
@@ -68,6 +71,7 @@ function boot() {
   showHome();
   refreshPhotoCount().then(() => renderHome());
   requestAnimationFrame(frame);
+  setInterval(tickPlayClock, 1000);
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
   document.addEventListener('visibilitychange', () => { if (document.hidden && App.save) saveNow(); });
@@ -95,6 +99,15 @@ function boot() {
     levelDone,
     starsFor,
     updateHud,
+    openLevels,
+    openStats,
+    playLevel,
+    restartLevel,
+    fastForward,
+    showBanner,
+    tickPlayClock,
+    PlayClock,
+    Modal,
   };
 }
 

@@ -11,6 +11,9 @@ const ICONS = {
   hint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.6"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2.6"/></svg>',
   gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4.2" rx="1"/><path d="M5 12.2V20h14v-7.8"/><path d="M12 8v12"/><path d="M12 8S10.4 3.6 7.9 4.3 7.5 8 12 8z"/><path d="M12 8s1.6-4.4 4.1-3.7S16.5 8 12 8z"/></svg>',
+  levels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="3.5,8 5.75,4.1 10.25,4.1 12.5,8 10.25,11.9 5.75,11.9"/><polygon points="11.5,8 13.75,4.1 18.25,4.1 20.5,8 18.25,11.9 13.75,11.9"/><polygon points="7.5,15.9 9.75,12 14.25,12 16.5,15.9 14.25,19.8 9.75,19.8"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5.5 19.5v-6"/><path d="M12 19.5v-14"/><path d="M18.5 19.5v-9"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 2.8l2.75 5.75 6.25.8-4.6 4.35 1.15 6.2L12 16.9l-5.55 3 1.15-6.2L3 9.35l6.25-.8z"/></svg>',
 };
 
@@ -220,7 +223,6 @@ function setIcons() {
   $('#btn-home').innerHTML = ICONS.home;
   $('#btn-undo .ico').innerHTML = ICONS.undo;
   $('#btn-hint .ico').innerHTML = ICONS.hint;
-  $('#btn-settings').innerHTML = ICONS.settings;
 }
 
 // ---------- goals ----------
@@ -331,11 +333,12 @@ const Modal = {
     const keep = opts && opts.keepScroll && Modal.isOpen() ? sheet.scrollTop : 0;
     sheet.innerHTML = html;
     sheet.className = 'sheet' + (opts && opts.cls ? ' ' + opts.cls : '');
-    sheet.scrollTop = keep;
     Modal.kind = (opts && opts.kind) || '';
     Modal.handlers = handlers || {};
     Modal.dismissable = !!(opts && opts.dismissable);
     modal.hidden = false;
+    // set the scroll position once the sheet is visible: a hidden sheet keeps the old one
+    sheet.scrollTop = keep;
     requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('open')));
   },
   close() {
@@ -471,6 +474,81 @@ function giftOpenHtml(message, photoUrl) {
       ${message ? `<p class="gift-msg">${esc(message)}</p>` : ''}
       <p class="gift-sign">${esc(GIFT.signature)}</p>
     </div>`;
+}
+
+function totalStars(s) {
+  return Object.values(s.stars || {}).reduce((a, b) => a + (b || 0), 0);
+}
+
+// ---------- level overview ----------
+
+function miniStars(n) {
+  return `<span class="lvl-stars">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
+}
+
+// Every level up to the next ten after the current one: stars won, the level to play next,
+// locked levels, heart boards and presents from Anjo that are still waiting.
+function levelsSheet(s, theme, photoCount) {
+  const frontier = s.level;
+  const last = Math.max(30, Math.ceil((frontier + 9) / 10) * 10);
+  const stars = s.stars || {};
+  let groups = '';
+  for (let first = 1; first <= last; first += 10) {
+    let cells = '';
+    for (let n = first; n < first + 10; n++) {
+      const state = n < frontier ? 'done' : n === frontier ? 'current' : 'locked';
+      const gift = giftForLevel(n, photoCount);
+      let badge = '';
+      if (n % 10 === 0) badge = '<i class="lvl-badge heart">♥</i>';
+      else if (gift && gift > s.giftsOpened) badge = '<i class="lvl-badge">🎁</i>';
+      const under = state === 'done' ? miniStars(stars[n] || 0)
+        : state === 'current' ? `<span class="lvl-now">${esc(t('play'))}</span>`
+        : `<span class="lvl-lock">${ICONS.lock}</span>`;
+      cells += `<button class="lvl ${state}" data-action="level" data-level="${n}" aria-label="${esc(t('level'))} ${n}">` +
+        `<span class="lvl-wrap"><span class="lvl-hex">${n}</span>${badge}</span>${under}</button>`;
+    }
+    groups += `<h3>${esc(t('level'))} ${first}–${first + 9}</h3><div class="lvl-grid">${cells}</div>`;
+  }
+  return `
+    <h2>${esc(t('levelsTitle'))}</h2>
+    <p class="lvl-summary">${ICONS.star}<span>${esc(t('starsOf', { n: totalStars(s), m: (frontier - 1) * 3 }))}</span></p>
+    ${groups}
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
+}
+
+// ---------- stats ----------
+
+function num(n) {
+  return Number(n || 0).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-US');
+}
+
+function playTimeText(ms) {
+  const min = Math.floor((ms || 0) / 60000);
+  if (min < 60) return t('minutes', { n: min });
+  return t('hoursMinutes', { h: Math.floor(min / 60), m: min % 60 });
+}
+
+function statsSheet(s) {
+  const st = s.stats;
+  const done = s.level - 1;
+  const cards = [
+    ['⏱️', esc(playTimeText(st.playMs)), t('statTime'), 'wide'],
+    ['🏆', num(done), t('statLevels')],
+    ['⭐', `${num(totalStars(s))}<small> / ${num(done * 3)}</small>`, t('statStars')],
+    ['🧩', num(st.tiles), t('statTiles')],
+    ['👆', num(st.moves), t('statMoves')],
+    ['🔥', st.bestCombo ? '×' + st.bestCombo : '–', t('statCombo')],
+    ['📅', num(st.days), t('statDays')],
+    ['🎀', num(st.presents), t('statPresents')],
+    ['❄️', num(st.ice), t('statIce')],
+    ['🎁', num(s.giftsOpened), t('statGifts'), 'wide'],
+  ];
+  const html = cards.map(([e, v, label, wide]) =>
+    `<div class="stat${wide ? ' wide' : ''}"><span class="e">${e}</span><b>${v}</b><span class="l">${esc(label)}</span></div>`).join('');
+  return `
+    <h2>${esc(t('statsTitle'))}</h2>
+    <div class="stats-grid">${html}</div>
+    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
 }
 
 function settingsSheet(save, photoCount) {

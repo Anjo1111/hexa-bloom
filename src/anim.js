@@ -68,6 +68,12 @@ function fxFlush() {
     timer.fn(timer.at);
   }
   FX.flying.length = 0;
+  FX.pops.length = 0;
+  // effects that were due later start now
+  const now = performance.now();
+  for (const list of [FX.particles, FX.floaters, FX.bursts]) {
+    for (const x of list) if (x.t0 > now) x.t0 = now;
+  }
   FX.muted = false;
 }
 

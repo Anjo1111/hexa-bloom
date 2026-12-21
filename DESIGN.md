@@ -9,7 +9,8 @@ A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Vers
 | Pace | Each move had to finish before the next | About 30% faster animations, moves can overlap, and grabbing a stack finishes running animations at once |
 | Difficulty | 3-7 colours, rising goals, unlimited undo | Frozen fields (level 6), colour goals (9), presents (15), 6 new board shapes, a heart board every 10th level, 3 undos and 3 hints per level, 1-3 stars per level |
 | Screen | Level, progress bar | Undo and hint counters, a star meter, goal chips per colour, a start card for every level, a card that explains each new rule once, stars on the win sheet and the home screen |
-| Graphics | Flat painted tiles | Cached tile sprites in four styles (soft is the default), a raised board, light bursts on clears, ice shards, an opening present, "+1 undo" and combo texts |
+| Graphics | Flat painted tiles | Glossy "candy" tiles (cached sprites; Paper stays flat), a raised board, light bursts on clears, ice shards, an opening present, "+1 undo" and combo texts. Christmas colour 7 is caramel instead of white, which looked like a frozen field |
+| Menus | Play, gifts, settings | A row of four labelled buttons on the home screen: Gifts, Levels (all levels with stars, replay any finished level), Stats (time played, levels, stars, tiles, moves, best combo, days, presents, frozen fields, gifts), Settings |
 
 ## How to play
 - Three stacks of coloured hexagons wait in the tray. Drag one onto a free cell, or tap it and then tap a cell.
@@ -19,7 +20,9 @@ A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Vers
 - Frozen fields (from level 6) and presents (from level 15) block a cell. A clear right next to a frozen field melts it; a present needs two clears next to it and then gives one extra undo.
 - There is no timer and there are no lives. The level only ends early when every cell is full; then Undo or Try again.
 - Help per level: 3 undos (plus one per opened present) and 3 hints (the best move, shown with a moving dot). Level 1 has a short tutorial. Each new rule is explained once on a card.
-- Stars: 3 stars when she needs no more than 2 moves more than the hint bot, 2 stars up to 35% more (plus 2), otherwise 1. The star meter at the top shows the current stars; the home screen shows the total.
+- Stars: 3 stars when she needs no more than 2 moves more than the hint bot, 2 stars up to 35% more (plus 2), otherwise 1. The star meter at the top shows the current stars; the Levels button on the home screen shows the total. In bot tests a "casual" player earns 3 stars in 63% of won levels, 2 in 34%, 1 in 3%: stars are generous on purpose.
+- Levels overview: every level up to the next ten, with its stars, the level to play next, locks, heart boards and Anjo's presents still waiting. Any finished level can be played again: progress, ornaments and presents are never lost or given twice, Try again restarts the replayed level, and Next goes to the level after it. Starting another level gives up a started one only after asking (from 3 moves).
+- Stats: time is counted only while a level is on screen, the app is visible and there was a touch in the last 2 minutes.
 
 ## Rules in detail (`src/rules.js`)
 | Situation after a stack lands | What happens |
@@ -74,7 +77,7 @@ Against the targets set for v2: careful play always wins (greedy at least 90% ev
 | Dusk | Deep violet with fireflies | Night garden |
 | Paper | Calm off-white, flat tiles | Flower garden |
 
-Tiles are drawn once per colour, size and style and then reused (`View.sprites`). Four tile styles exist: soft (default), candy, crystal, flat (used by Paper). Screenshots of soft, candy and crystal went to Anjo on 2026-12-21 to choose from.
+Tiles are drawn once per colour, size and style and then reused (`View.sprites`). Four tile styles exist: soft, candy, crystal, flat. Anjo left the choice to Claude (2026-12-21): candy gloss for Christmas, Meadow and Dusk (most like the games she knows, and the colours stay strong), flat for Paper. Crystal looked festive but paler, which makes colours harder to tell apart.
 
 Colours are ordered so the first three (used in levels 1-3) are the easiest to tell apart. The interface follows the phone's language (German or English) and can be switched in Settings.
 
@@ -91,6 +94,8 @@ Colours are ordered so the first three (used in levels 1-3) are the easiest to t
 The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/cli @capacitor/ios`, `npx cap init`, `npx cap add ios`, web directory `docs`). `src/haptics.js` already uses the native Haptics plugin when it is present. Building needs a Mac (or a cloud Mac such as Codemagic or a GitHub macOS runner) and an Apple Developer account ($99 a year) to install it through TestFlight.
 
 ## Tests run for v2 (2026-12-21)
+- **`tests/playthrough.py`** (whole game from a fresh install, 390x844, German): a bot taking the hint move played levels 1-100 through every screen (greeting, tutorial, rule cards at 6, 9 and 15, win sheets, Anjo's 6 presents at levels 3-18, the full-board sheet and Try again). All 100 won, 3 needed a second try (76, 87, 95), no script errors, no stuck screen. Levels 1-3 and 41 ran in real time (about 1.2 s per move with every animation); one frame of the board takes 0.4 ms to draw (median, max 0.8). Afterwards: stats, the level overview, a locked level, replaying level 2 with Try again, and progress kept after the replay: all passed. Thumbnails of every board: `tests/out/playthrough-boards.jpg`.
+- Bugs this run found and fixed: (1) a stack placed while still sliding into the tray left its slide-in animation running forever, so the board kept redrawing at 60 fps (battery); same for a drop whose stack poured away; (2) after a fast-forward, cleared tiles hung in the air until their turn; (3) the last level's start card and confetti showed over the next level; (4) a rule card could open after the first move; (5) a sheet opened after a scrolled sheet kept the old scroll position, so its title was cut off on small phones; (6) Try again and Next went to the newest level instead of the one being played.
 - **`tests/test_app.py`** (390x844 iPhone emulation, real touch events, German locale): 43/43 checks passed. Adds to the v1 checks: undo and hint counters, resume keeps counters and moves, stars on the win sheet, the full-board sheet with the undos left, dimmed buttons that explain themselves when nothing is left, the cards for frozen fields, colour goals and presents (each shown once), frozen fields and presents on the board, goal chips, the heart board with its note, total stars on the home screen.
 - **`tests/test_drag.py`:** on empty boards of five shapes, every cell aimed at from nine points over the cell, by finger and by mouse, with jitter at the end: 1,890/1,890 drags hit the aimed cell, none flickered; the whole top row also from 0.75 cells above the board: 25/25. Real CDP drags released over the cell: 32/32. With one free cell left, the edge of a full neighbour finds it and its centre does not.
 - **`tests/test_rules.py`:** 16/16 checks (v1 rules, frozen fields, presents and the extra undo, blocked cells, colour goals, counters, star targets, levels 1-80 dealt correctly, 5,000 random boards, 4,000 boards with blocked fields).
@@ -108,4 +113,4 @@ The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/c
 - `src/`: i18n.js (texts), rng.js (seeded random), hex.js (board shapes), rules.js (merging and clearing), levels.js (levels, stacks), hint.js (hint and balance bots), store.js (saves, photos), audio.js, haptics.js, themes.js (looks), gift.js (personal texts), render.js (board drawing), anim.js (animations, snow), ui.js (screens and sheets), game.js (game flow, touch), main.js (start-up), style.css, index.template.html, sw.template.js, manifest.webmanifest.
 - `build.py`: writes `docs/` (the app for GitHub Pages) and `build/artifact.html` (single file for claude.ai). `python build.py --serve` also serves it at http://localhost:8000.
 - `tools/make_icons.py`, `assets/icons/`.
-- `tests/test_app.py`, `tests/test_drag.py`, `tests/test_rules.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium`).
+- `tests/test_app.py`, `tests/test_drag.py`, `tests/test_rules.py`, `tests/playthrough.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium`).

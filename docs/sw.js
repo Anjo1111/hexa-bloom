@@ -1,6 +1,6 @@
 // Offline support. build.py replaces the version below, so every release installs a
 // new worker; the page reloads into it the next time she is on the home screen.
-const CACHE = 'hexa-bloom-2.0.0-ca790a91ec';
+const CACHE = 'hexa-bloom-2.0.0-4da1226d73';
 const FILES = [
   './',
   './index.html',

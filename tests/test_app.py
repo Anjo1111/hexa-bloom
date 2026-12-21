@@ -273,7 +273,7 @@ def main():
         check('no hints left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-hint').classList.contains('empty')") and 'Keine Tipps' in hint_toast, hint_toast)
 
         # --- new rules: each is introduced once with a card ---
-        for level, title, shot in ((6, 'Gefrorene Felder', '16-ice'), (9, 'Farbziele', '17-goals'), (15, 'Geschenke', '18-presents')):
+        for level, title, shot in ((6, 'Gefrorene Felder', '16-ice'), (9, 'Farbziele', '17-goals'), (15, 'Päckchen', '18-presents')):
             page.evaluate(f'HB.App.save.level = {level}; HB.App.save.game = null; HB.startLevel({level})')
             page.wait_for_selector('#modal.open', timeout=4000)
             text = page.inner_text('#sheet')
@@ -301,7 +301,8 @@ def main():
         # --- looks and language ---
         page.click('#btn-home')
         page.wait_for_timeout(500)
-        check('home shows the stars won', page.evaluate("!document.getElementById('stars-total').hidden") and int(page.inner_text('#stars-total')) >= 3, page.inner_text('#stars-total'))
+        badge = page.evaluate("(document.querySelector('#btn-levels .dock-badge') || {}).textContent || ''")
+        check('home shows the stars won on the Levels button', badge.startswith('★') and int(badge.split()[-1]) >= 3, badge)
         for look in ('meadow', 'dusk', 'paper', 'christmas'):
             page.click('#btn-settings')
             page.wait_for_selector('#modal.open')

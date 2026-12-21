@@ -12,7 +12,8 @@ function defaultSave() {
     greeted: false,
     giftsOpened: 0,
     newFlower: false,
-    stats: { wins: 0, tiles: 0 },
+    // playMs counts only time on the board with the screen on and a touch in the last 2 minutes
+    stats: { wins: 0, tiles: 0, playMs: 0, moves: 0, presents: 0, ice: 0, bestCombo: 0, days: 0, lastDay: '' },
     game: null,
   };
 }

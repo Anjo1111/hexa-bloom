@@ -136,8 +136,6 @@ function refreshTexts() {
   $('#btn-home').setAttribute('aria-label', t('home'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
-  $('#btn-settings').setAttribute('aria-label', t('settings'));
-  $('#btn-gifts').setAttribute('aria-label', t('gifts'));
   renderHome();
   updateHud();
 }
@@ -154,13 +152,17 @@ function renderHome() {
   $('#art-caption').textContent = progressCaption(done, th);
   $('#play-label').textContent = t('play');
   $('#play-level').textContent = t('level') + ' ' + s.level;
-  const stars = Object.values(s.stars || {}).reduce((a, b) => a + b, 0);
-  const chip = $('#stars-total');
-  chip.hidden = !stars;
-  chip.innerHTML = ICONS.star + `<span>${stars}</span>`;
-  const gifts = $('#btn-gifts');
-  gifts.hidden = !GIFT.enabled;
-  gifts.innerHTML = ICONS.gift + (s.giftsOpened ? `<span>${s.giftsOpened}</span>` : '');
+  const stars = totalStars(s);
+  const dock = (id, icon, label, badge) => {
+    const b = $(id);
+    b.innerHTML = `<span class="dock-ico glass">${icon}${badge ? `<b class="dock-badge">${badge}</b>` : ''}</span><small>${esc(label)}</small>`;
+    b.setAttribute('aria-label', label);
+  };
+  dock('#btn-gifts', ICONS.gift, t('gifts'), s.giftsOpened || '');
+  dock('#btn-levels', ICONS.levels, t('levels'), stars ? '★ ' + stars : '');
+  dock('#btn-stats', ICONS.stats, t('stats'), '');
+  dock('#btn-settings', ICONS.settings, t('settings'), '');
+  $('#btn-gifts').hidden = !GIFT.enabled;
 }
 
 function showHome() {
@@ -206,6 +208,9 @@ function enterGame() {
   setTimeout(() => { if (App.screen === 'game') home.hidden = true; }, 350);
   $('#hud').hidden = false;
   fxClear();
+  FX.confetti.length = 0; // the last level's confetti does not fall onto the new board
+  showBanner(''); // nor does the last level's start card stay up
+  coach('');
   Play.display = makeDisplay(Play.g);
   Play.selected = -1;
   Play.drag = null;
@@ -228,8 +233,9 @@ function startLevel(level) {
   s.game = serializeGame();
   writeSave(s);
   enterGame();
+  noteInput();
   if (Play.tut) setTimeout(startTutorial, 700);
-  else setTimeout(() => introduceLevel(Play.g), 450);
+  else introduceLevel(Play.g);
 }
 
 // The first level with a new rule explains it once; every level shows its goal.
@@ -245,7 +251,7 @@ function introduceLevel(g) {
     Modal.open(twistSheet(fresh, g, App.theme), { ok: () => { Modal.close(); showGoalBanner(g); } }, { kind: 'twist' });
     return;
   }
-  showGoalBanner(g);
+  setTimeout(() => showGoalBanner(g), 450);
 }
 
 function showGoalBanner(g) {
@@ -253,29 +259,134 @@ function showGoalBanner(g) {
   showBanner(goalBannerHtml(g, App.theme), 2800);
 }
 
+// Goes on with the saved game, whatever level it is. False when there is none to restore.
+function resumeSaved() {
+  const s = App.save;
+  if (!s.game) return false;
+  const g = restoreGame(s.game);
+  if (!g) return false;
+  if (!g.targets) g.targets = starTargets(g.level, g.attempt);
+  Play.g = g;
+  Play.history = Array.isArray(s.game.history) ? s.game.history : [];
+  Play.state = 'play';
+  Play.tut = g.level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
+  enterGame();
+  noteInput();
+  if (Play.tut && !Play.history.length) setTimeout(startTutorial, 700);
+  return true;
+}
+
 function continueGame() {
   const s = App.save;
-  if (s.game && s.game.level === s.level) {
-    const g = restoreGame(s.game);
-    if (g) {
-      if (!g.targets) g.targets = starTargets(g.level, g.attempt);
-      Play.g = g;
-      Play.history = Array.isArray(s.game.history) ? s.game.history : [];
-      Play.state = 'play';
-      Play.tut = s.level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
-      enterGame();
-      if (Play.tut && !Play.history.length) setTimeout(startTutorial, 700);
-      return;
-    }
-  }
+  if (s.game && s.game.level === s.level && resumeSaved()) return;
   startLevel(s.level);
 }
 
+// Starts the level again with a new deal: the level on the board, or the current level from home.
 function restartLevel() {
   const s = App.save;
-  s.attempts[s.level] = (s.attempts[s.level] || 0) + 1;
+  const level = App.screen === 'game' && Play.g ? Play.g.level : s.level;
+  s.attempts[level] = (s.attempts[level] || 0) + 1;
   s.game = null;
-  startLevel(s.level);
+  startLevel(level);
+}
+
+// ---------- stats ----------
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function countMove(res) {
+  const st = App.save.stats;
+  st.moves++;
+  st.tiles += res.cleared;
+  const clears = res.events.filter((e) => e.type === 'clear').length;
+  st.bestCombo = Math.max(st.bestCombo, clears);
+  for (const e of res.events) {
+    if (e.type !== 'open') continue;
+    if (e.kind === 'gift') st.presents++;
+    else st.ice++;
+  }
+  const day = today();
+  if (st.lastDay !== day) {
+    st.lastDay = day;
+    st.days++;
+  }
+}
+
+// Play time: counted each second while a level is on screen, the app is visible and
+// there was a touch in the last 2 minutes (a phone put down with the game open does not count).
+const PlayClock = { last: 0, lastInput: 0, unsaved: 0 };
+
+function noteInput() {
+  PlayClock.lastInput = Date.now();
+}
+
+function tickPlayClock() {
+  const now = Date.now();
+  const dt = PlayClock.last ? now - PlayClock.last : 0;
+  PlayClock.last = now;
+  if (!App.save || App.screen !== 'game' || document.hidden) return;
+  if (now - PlayClock.lastInput > 120000) return;
+  const add = Math.max(0, Math.min(dt, 2000));
+  App.save.stats.playMs += add;
+  PlayClock.unsaved += add;
+  if (PlayClock.unsaved >= 15000) {
+    PlayClock.unsaved = 0;
+    writeSave(App.save);
+  }
+}
+
+function openStats() {
+  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats' });
+}
+
+// ---------- level overview ----------
+
+function openLevels() {
+  const s = App.save;
+  Modal.open(levelsSheet(s, App.theme, App.photoCount), {
+    close: () => Modal.close(),
+    level: (b) => {
+      const n = Number(b.dataset.level);
+      if (n > s.level) {
+        toast(t('lockedLevel', { n: s.level }));
+        return;
+      }
+      playLevel(n);
+    },
+  }, { dismissable: true, kind: 'levels', cls: 'levels-sheet' });
+  // Centre the level to play next. Only the sheet scrolls (scrollIntoView would also move the page).
+  requestAnimationFrame(() => {
+    const sheet = $('#sheet');
+    const cur = sheet.querySelector('.lvl.current');
+    if (!cur) return;
+    const sr = sheet.getBoundingClientRect();
+    const cr = cur.getBoundingClientRect();
+    sheet.scrollTop += cr.top + cr.height / 2 - (sr.top + sr.height / 2);
+  });
+}
+
+// Plays level n: a started game of that level goes on; a started game of another level is
+// only given up after asking, when it already has a few moves.
+function playLevel(n) {
+  const s = App.save;
+  if (s.game && s.game.level === n && resumeSaved()) {
+    Modal.close();
+    return;
+  }
+  const go = () => {
+    Modal.close();
+    s.game = null;
+    startLevel(n);
+  };
+  if (s.game && s.game.level !== n && (s.game.moves || 0) >= 3) {
+    confirmThen(t('discardQ', { n: s.game.level }), go, openLevels);
+    return;
+  }
+  go();
 }
 
 function updateHud() {
@@ -325,13 +436,14 @@ function place(slot, cell, from) {
   Play.lastCell = cell; // read by the tests
   const disp = Play.display;
   disp.tray[slot] = null;
+  disp.deals[slot] = null;
   disp.stacks[cell] = res.stack.slice();
   const dur = from === 'tap' ? 300 : 130;
   disp.drops[cell] = { t0: performance.now(), dur, dx: start.x - c.x, dy: start.y - c.y, arc: from === 'tap' ? 46 : 0, bounce: true };
   Sound.drop();
   Haptics.light();
   Play.busy = true;
-  App.save.stats.tiles += res.cleared;
+  countMove(res);
   saveNow();
   updateHud();
 
@@ -393,9 +505,10 @@ function onWin() {
   s.stars = s.stars || {};
   s.stars[level] = Math.max(s.stars[level] || 0, stars);
   s.stats.wins++;
-  s.level = level + 1;
+  const progressed = level + 1 > s.level;
+  s.level = Math.max(s.level, level + 1);
   s.game = null;
-  s.newFlower = true;
+  if (progressed) s.newFlower = true;
   delete s.attempts[level];
   if (level === 1) s.tutorialDone = true;
   Play.tut = null;
@@ -409,7 +522,7 @@ function onWin() {
   setTimeout(() => {
     if (App.screen !== 'game') return;
     Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves), {
-      next: () => { Modal.close(); startLevel(App.save.level); },
+      next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       gift: () => openGift(giftDue, level, true),
     }, { kind: 'win' });
@@ -622,7 +735,7 @@ function openGift(k, level, fromWin) {
           renderHome();
         }, 750);
       },
-      next: () => { Modal.close(); startLevel(App.save.level); },
+      next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       close: () => Modal.close(),
     }, { kind: 'gift' });

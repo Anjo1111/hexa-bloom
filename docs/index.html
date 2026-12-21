@@ -148,7 +148,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hud-stars { display: flex; gap: 1px; flex: none; }
 .hud-stars i { width: 19px; height: 19px; color: var(--track); transition: color .4s, transform .4s var(--ease); }
 .hud-stars i.on { color: #F4C430; filter: drop-shadow(0 1px 1px rgba(0,0,0,.18)); }
-.hud-stars svg, .win-stars svg, .stars-total svg { width: 100%; height: 100%; display: block; }
+.hud-stars svg, .win-stars svg { width: 100%; height: 100%; display: block; }
 .goal-chips { display: inline-flex; gap: 8px; vertical-align: middle; }
 .goal-chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .goal-chip .swatch { flex: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.2)); }
@@ -246,13 +246,29 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .play-btn small { font-size: 16px; font-weight: 800; opacity: .9; }
 .play-btn:active { transform: scale(.97); }
-.home-row { display: flex; gap: 14px; align-items: center; }
-.stars-total {
-  display: flex; align-items: center; gap: 6px;
-  height: 52px; padding: 0 18px; border-radius: 26px;
-  font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums;
+/* ---------- home dock: gifts, levels, stats, settings ---------- */
+.dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: min(100%, 430px); }
+.dock-btn {
+  background: none; border: 0; padding: 0; color: var(--text); font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  -webkit-tap-highlight-color: transparent;
 }
-.stars-total svg { width: 22px; height: 22px; color: #F4C430; }
+.dock-btn[hidden] { display: none; }
+.dock-ico {
+  position: relative; width: 58px; height: 58px; border-radius: 29px;
+  display: grid; place-items: center;
+  transition: transform .15s var(--ease);
+}
+.dock-ico svg { width: 27px; height: 27px; }
+.dock-btn:active .dock-ico { transform: scale(.92); }
+.dock-btn small { font-size: 13px; font-weight: 800; color: var(--text-soft); white-space: nowrap; letter-spacing: -.2px; }
+.dock-badge {
+  position: absolute; top: -6px; right: -12px;
+  min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
+  font-size: 12.5px; font-weight: 900; font-style: normal; line-height: 24px; text-align: center; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,.22);
+}
 .chip-btn {
   height: 54px; min-width: 54px; padding: 0 18px;
   border-radius: 27px;
@@ -311,6 +327,64 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   100% { transform: scale(1) rotate(0); }
 }
 .twist-art { display: flex; justify-content: center; align-items: center; min-height: 96px; margin: 2px 0 8px; }
+
+/* ---------- level overview ---------- */
+.levels-sheet { padding-bottom: 0; }
+.lvl-summary { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; }
+.lvl-summary svg { width: 21px; height: 21px; color: #F4C430; flex: none; }
+.lvl-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; }
+.lvl {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--card-text);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.lvl-wrap { position: relative; width: 100%; max-width: 62px; }
+.lvl-hex {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1.155;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: rgba(128,128,128,.16);
+  font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums;
+  transition: transform .15s var(--ease);
+}
+.lvl:active .lvl-hex { transform: scale(.92); }
+.lvl.done .lvl-hex { background: rgba(128,128,128,.13); }
+.lvl.current .lvl-hex {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
+  animation: lvl-pulse 1.8s ease-in-out infinite;
+}
+@keyframes lvl-pulse { 50% { transform: scale(1.07); } }
+.lvl.locked .lvl-hex { color: var(--card-soft); opacity: .55; }
+.lvl-badge {
+  position: absolute; top: -5px; right: -3px;
+  font-size: 15px; font-style: normal; line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.25));
+}
+.lvl-badge.heart { color: #E8455C; font-size: 19px; top: -8px; }
+.lvl-stars { display: flex; gap: 1px; height: 14px; }
+.lvl-stars i { width: 14px; height: 14px; color: rgba(128,128,128,.3); }
+.lvl-stars i.on { color: #F4C430; }
+.lvl-stars svg, .lvl-lock svg { width: 100%; height: 100%; display: block; }
+.lvl-lock { width: 14px; height: 14px; color: var(--card-soft); opacity: .6; }
+.lvl-now { height: 14px; font-size: 12px; font-weight: 900; line-height: 14px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .4px; }
+.sheet-foot {
+  position: sticky; bottom: 0; z-index: 1;
+  margin: 12px -22px 0; padding: 18px 22px 18px;
+  background: linear-gradient(to bottom, rgba(0,0,0,0), var(--card) 34%);
+}
+.sheet-foot .btn { margin-top: 0; }
+
+/* ---------- stats ---------- */
+.stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 4px; }
+.stat {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  padding: 12px 10px 11px 10px; border-radius: 18px;
+  background: rgba(128,128,128,.11); text-align: left; min-width: 0;
+}
+.stat.wide { grid-column: 1 / -1; }
+.stat .e { grid-row: 1 / 3; font-size: 24px; line-height: 1; text-align: center; }
+.stat b { font-size: 21px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat b small { font-size: 14px; font-weight: 800; color: var(--card-soft); }
+.stat .l { font-size: 13.5px; font-weight: 700; line-height: 1.2; color: var(--card-soft); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 .btn {
   display: block; width: 100%;
   height: 62px; margin-top: 12px;
@@ -466,11 +540,12 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     <p id="art-caption"></p>
   </section>
   <button class="play-btn" id="btn-play"><span id="play-label">Play</span><small id="play-level">Level 1</small></button>
-  <div class="home-row">
-    <button class="chip-btn glass" id="btn-gifts" aria-label="Gifts"></button>
-    <div class="stars-total glass" id="stars-total" hidden></div>
-    <button class="chip-btn glass" id="btn-settings" aria-label="Settings"></button>
-  </div>
+  <nav class="dock">
+    <button class="dock-btn" id="btn-gifts" aria-label="Gifts"></button>
+    <button class="dock-btn" id="btn-levels" aria-label="Levels"></button>
+    <button class="dock-btn" id="btn-stats" aria-label="Stats"></button>
+    <button class="dock-btn" id="btn-settings" aria-label="Settings"></button>
+  </nav>
 </main>
 
 <div id="modal" class="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -542,6 +617,25 @@ const STRINGS = {
     ornamentAdded: 'A new ornament for your tree',
     noUndo: 'Nothing to undo',
     continue: 'Continue',
+    levels: 'Levels',
+    levelsTitle: 'All levels',
+    stats: 'Stats',
+    statsTitle: 'Your stats',
+    starsOf: '{n} of {m} stars',
+    lockedLevel: 'Finish level {n} first',
+    discardQ: 'Your started level {n} will be lost. Play this one?',
+    minutes: '{n} min',
+    hoursMinutes: '{h} h {m} min',
+    statTime: 'Time played',
+    statLevels: 'Levels done',
+    statStars: 'Stars',
+    statTiles: 'Tiles cleared',
+    statMoves: 'Moves',
+    statCombo: 'Best combo',
+    statPresents: 'Presents opened',
+    statIce: 'Frozen fields melted',
+    statDays: 'Days played',
+    statGifts: 'Gifts unwrapped',
     noUndosLeft: 'No undos left in this level',
     noHintsLeft: 'No hints left in this level',
     combo: 'Combo ×{n}!',
@@ -619,6 +713,25 @@ const STRINGS = {
     ornamentAdded: 'Eine neue Kugel für deinen Baum',
     noUndo: 'Nichts zum Zurücknehmen',
     continue: 'Weiter',
+    levels: 'Level',
+    levelsTitle: 'Alle Level',
+    stats: 'Statistik',
+    statsTitle: 'Deine Statistik',
+    starsOf: '{n} von {m} Sternen',
+    lockedLevel: 'Schaffe zuerst Level {n}',
+    discardQ: 'Dein angefangenes Level {n} geht dabei verloren. Trotzdem spielen?',
+    minutes: '{n} Min.',
+    hoursMinutes: '{h} Std. {m} Min.',
+    statTime: 'Spielzeit',
+    statLevels: 'Level geschafft',
+    statStars: 'Sterne',
+    statTiles: 'Plättchen abgeräumt',
+    statMoves: 'Züge',
+    statCombo: 'Größte Combo',
+    statPresents: 'Päckchen geöffnet',
+    statIce: 'Eisfelder getaut',
+    statDays: 'Tage gespielt',
+    statGifts: 'Geschenke ausgepackt',
     noUndosLeft: 'Kein Zurück mehr in diesem Level',
     noHintsLeft: 'Keine Tipps mehr in diesem Level',
     combo: 'Combo ×{n}!',
@@ -631,8 +744,8 @@ const STRINGS = {
     twistIceText: 'Manche Felder sind gefroren. Räume direkt daneben Plättchen ab, dann taut das Feld auf und ist frei.',
     twistGoalsTitle: 'Farbziele',
     twistGoalsText: 'Jetzt zählen nur bestimmte Farben. Räume die Farben oben ab, dann ist das Level geschafft.',
-    twistGiftsTitle: 'Geschenke',
-    twistGiftsText: 'Ein Geschenk blockiert ein Feld. Räume zweimal daneben Plättchen ab, dann geht es auf. Jedes Geschenk gibt dir ein Zurück extra.',
+    twistGiftsTitle: 'Päckchen',
+    twistGiftsText: 'Ein Päckchen blockiert ein Feld. Räume zweimal direkt daneben Plättchen ab, dann geht es auf. Jedes Päckchen gibt dir ein Zurück extra.',
     undoLeft: 'Zurück (noch {n})',
     fullSubNoUndo: 'Kein Zurück mehr übrig. Starte das Level neu – du schaffst das!',
     movesDone: '{n} Züge',
@@ -1322,7 +1435,8 @@ function defaultSave() {
     greeted: false,
     giftsOpened: 0,
     newFlower: false,
-    stats: { wins: 0, tiles: 0 },
+    // playMs counts only time on the board with the screen on and a touch in the last 2 minutes
+    stats: { wins: 0, tiles: 0, playMs: 0, moves: 0, presents: 0, ice: 0, bestCombo: 0, days: 0, lastDay: '' },
     game: null,
   };
 }
@@ -1598,7 +1712,7 @@ const THEMES = {
       '--accent': '#E63946',
       '--accent-2': '#F4C430',
       '--accent-text': '#FFFFFF',
-      '--card': 'rgba(255,253,248,0.97)',
+      '--card': 'rgb(255,253,248)',
       '--card-text': '#1E2B44',
       '--card-soft': '#5B6880',
       '--track': 'rgba(255,255,255,0.16)',
@@ -1606,7 +1720,7 @@ const THEMES = {
     },
     plate: 'rgba(255,255,255,0.07)',
     plateSide: 'rgba(0,10,30,0.35)',
-    tileStyle: 'soft',
+    tileStyle: 'candy',
     socket: 'rgba(214,232,255,0.15)',
     socketEdge: 'rgba(255,255,255,0.20)',
     target: 'rgba(244,196,48,0.30)',
@@ -1617,7 +1731,8 @@ const THEMES = {
     floatText: '#FFFFFF',
     comboText: '#F4C430',
     tile: { thick: 0.13, side: 0.3, gloss: 0.35, edge: 0.45 },
-    palette: ['#E63946', '#2DB36F', '#F4C430', '#6FB7FF', '#A57BFF', '#FF7AB6', '#EEF3F9'],
+    // 7th colour caramel (was white, which looked like a frozen field)
+    palette: ['#E63946', '#2DB36F', '#F4C430', '#6FB7FF', '#A57BFF', '#FF7AB6', '#B8733A'],
   },
   meadow: {
     id: 'meadow',
@@ -1634,7 +1749,7 @@ const THEMES = {
       '--accent': '#7B61FF',
       '--accent-2': '#FF7DB0',
       '--accent-text': '#FFFFFF',
-      '--card': 'rgba(255,255,255,0.96)',
+      '--card': 'rgb(255,255,255)',
       '--card-text': '#3B3355',
       '--card-soft': '#7A7194',
       '--track': 'rgba(255,255,255,0.75)',
@@ -1642,7 +1757,7 @@ const THEMES = {
     },
     plate: 'rgba(255,255,255,0.45)',
     plateSide: 'rgba(120,95,170,0.16)',
-    tileStyle: 'soft',
+    tileStyle: 'candy',
     socket: 'rgba(255,255,255,0.88)',
     socketEdge: 'rgba(110,90,150,0.12)',
     target: 'rgba(123,97,255,0.22)',
@@ -1670,7 +1785,7 @@ const THEMES = {
       '--accent': '#A88BFF',
       '--accent-2': '#FF8AC9',
       '--accent-text': '#1B1838',
-      '--card': 'rgba(40,34,78,0.97)',
+      '--card': 'rgb(40,34,78)',
       '--card-text': '#F3F0FF',
       '--card-soft': '#B9B2D9',
       '--track': 'rgba(255,255,255,0.14)',
@@ -1678,7 +1793,7 @@ const THEMES = {
     },
     plate: 'rgba(255,255,255,0.05)',
     plateSide: 'rgba(0,0,0,0.3)',
-    tileStyle: 'soft',
+    tileStyle: 'candy',
     socket: 'rgba(255,255,255,0.11)',
     socketEdge: 'rgba(255,255,255,0.12)',
     target: 'rgba(168,139,255,0.32)',
@@ -2315,6 +2430,8 @@ function renderFrame(game, now) {
   // Stacks and blocked fields, back to front
   for (const i of L.order) {
     const c = L.cells[i];
+    // a finished drop is cleared even when its stack is gone, so the board can go quiet
+    if (disp.drops[i] && now - disp.drops[i].t0 >= disp.drops[i].dur) disp.drops[i] = null;
     const block = disp.blocks && disp.blocks[i];
     if (block) {
       drawBlock(ctx, c.x + blockShake(i, now), c.y, L.s, block);
@@ -2587,6 +2704,8 @@ function drawTray(ctx, game, now, pulse) {
       ctx.globalAlpha = 1;
     }
     const st = disp.tray[i];
+    const dealt = disp.deals[i];
+    if (dealt && (!st || now - dealt.t0 >= dealt.dur)) disp.deals[i] = null;
     if (!st || (game.drag && game.drag.moved && game.drag.slot === i)) continue;
     let x = p.x;
     let y = p.y;
@@ -2719,6 +2838,12 @@ function fxFlush() {
     timer.fn(timer.at);
   }
   FX.flying.length = 0;
+  FX.pops.length = 0;
+  // effects that were due later start now
+  const now = performance.now();
+  for (const list of [FX.particles, FX.floaters, FX.bursts]) {
+    for (const x of list) if (x.t0 > now) x.t0 = now;
+  }
   FX.muted = false;
 }
 
@@ -3104,6 +3229,9 @@ const ICONS = {
   hint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.6"/><path d="M4 17h3"/><path d="M13 17h7"/><circle cx="10" cy="17" r="2.6"/></svg>',
   gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4.2" rx="1"/><path d="M5 12.2V20h14v-7.8"/><path d="M12 8v12"/><path d="M12 8S10.4 3.6 7.9 4.3 7.5 8 12 8z"/><path d="M12 8s1.6-4.4 4.1-3.7S16.5 8 12 8z"/></svg>',
+  levels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="3.5,8 5.75,4.1 10.25,4.1 12.5,8 10.25,11.9 5.75,11.9"/><polygon points="11.5,8 13.75,4.1 18.25,4.1 20.5,8 18.25,11.9 13.75,11.9"/><polygon points="7.5,15.9 9.75,12 14.25,12 16.5,15.9 14.25,19.8 9.75,19.8"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5.5 19.5v-6"/><path d="M12 19.5v-14"/><path d="M18.5 19.5v-9"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 2.8l2.75 5.75 6.25.8-4.6 4.35 1.15 6.2L12 16.9l-5.55 3 1.15-6.2L3 9.35l6.25-.8z"/></svg>',
 };
 
@@ -3313,7 +3441,6 @@ function setIcons() {
   $('#btn-home').innerHTML = ICONS.home;
   $('#btn-undo .ico').innerHTML = ICONS.undo;
   $('#btn-hint .ico').innerHTML = ICONS.hint;
-  $('#btn-settings').innerHTML = ICONS.settings;
 }
 
 // ---------- goals ----------
@@ -3424,11 +3551,12 @@ const Modal = {
     const keep = opts && opts.keepScroll && Modal.isOpen() ? sheet.scrollTop : 0;
     sheet.innerHTML = html;
     sheet.className = 'sheet' + (opts && opts.cls ? ' ' + opts.cls : '');
-    sheet.scrollTop = keep;
     Modal.kind = (opts && opts.kind) || '';
     Modal.handlers = handlers || {};
     Modal.dismissable = !!(opts && opts.dismissable);
     modal.hidden = false;
+    // set the scroll position once the sheet is visible: a hidden sheet keeps the old one
+    sheet.scrollTop = keep;
     requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('open')));
   },
   close() {
@@ -3564,6 +3692,81 @@ function giftOpenHtml(message, photoUrl) {
       ${message ? `<p class="gift-msg">${esc(message)}</p>` : ''}
       <p class="gift-sign">${esc(GIFT.signature)}</p>
     </div>`;
+}
+
+function totalStars(s) {
+  return Object.values(s.stars || {}).reduce((a, b) => a + (b || 0), 0);
+}
+
+// ---------- level overview ----------
+
+function miniStars(n) {
+  return `<span class="lvl-stars">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
+}
+
+// Every level up to the next ten after the current one: stars won, the level to play next,
+// locked levels, heart boards and presents from Anjo that are still waiting.
+function levelsSheet(s, theme, photoCount) {
+  const frontier = s.level;
+  const last = Math.max(30, Math.ceil((frontier + 9) / 10) * 10);
+  const stars = s.stars || {};
+  let groups = '';
+  for (let first = 1; first <= last; first += 10) {
+    let cells = '';
+    for (let n = first; n < first + 10; n++) {
+      const state = n < frontier ? 'done' : n === frontier ? 'current' : 'locked';
+      const gift = giftForLevel(n, photoCount);
+      let badge = '';
+      if (n % 10 === 0) badge = '<i class="lvl-badge heart">♥</i>';
+      else if (gift && gift > s.giftsOpened) badge = '<i class="lvl-badge">🎁</i>';
+      const under = state === 'done' ? miniStars(stars[n] || 0)
+        : state === 'current' ? `<span class="lvl-now">${esc(t('play'))}</span>`
+        : `<span class="lvl-lock">${ICONS.lock}</span>`;
+      cells += `<button class="lvl ${state}" data-action="level" data-level="${n}" aria-label="${esc(t('level'))} ${n}">` +
+        `<span class="lvl-wrap"><span class="lvl-hex">${n}</span>${badge}</span>${under}</button>`;
+    }
+    groups += `<h3>${esc(t('level'))} ${first}–${first + 9}</h3><div class="lvl-grid">${cells}</div>`;
+  }
+  return `
+    <h2>${esc(t('levelsTitle'))}</h2>
+    <p class="lvl-summary">${ICONS.star}<span>${esc(t('starsOf', { n: totalStars(s), m: (frontier - 1) * 3 }))}</span></p>
+    ${groups}
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
+}
+
+// ---------- stats ----------
+
+function num(n) {
+  return Number(n || 0).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-US');
+}
+
+function playTimeText(ms) {
+  const min = Math.floor((ms || 0) / 60000);
+  if (min < 60) return t('minutes', { n: min });
+  return t('hoursMinutes', { h: Math.floor(min / 60), m: min % 60 });
+}
+
+function statsSheet(s) {
+  const st = s.stats;
+  const done = s.level - 1;
+  const cards = [
+    ['⏱️', esc(playTimeText(st.playMs)), t('statTime'), 'wide'],
+    ['🏆', num(done), t('statLevels')],
+    ['⭐', `${num(totalStars(s))}<small> / ${num(done * 3)}</small>`, t('statStars')],
+    ['🧩', num(st.tiles), t('statTiles')],
+    ['👆', num(st.moves), t('statMoves')],
+    ['🔥', st.bestCombo ? '×' + st.bestCombo : '–', t('statCombo')],
+    ['📅', num(st.days), t('statDays')],
+    ['🎀', num(st.presents), t('statPresents')],
+    ['❄️', num(st.ice), t('statIce')],
+    ['🎁', num(s.giftsOpened), t('statGifts'), 'wide'],
+  ];
+  const html = cards.map(([e, v, label, wide]) =>
+    `<div class="stat${wide ? ' wide' : ''}"><span class="e">${e}</span><b>${v}</b><span class="l">${esc(label)}</span></div>`).join('');
+  return `
+    <h2>${esc(t('statsTitle'))}</h2>
+    <div class="stats-grid">${html}</div>
+    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
 }
 
 function settingsSheet(save, photoCount) {
@@ -3760,8 +3963,6 @@ function refreshTexts() {
   $('#btn-home').setAttribute('aria-label', t('home'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
-  $('#btn-settings').setAttribute('aria-label', t('settings'));
-  $('#btn-gifts').setAttribute('aria-label', t('gifts'));
   renderHome();
   updateHud();
 }
@@ -3778,13 +3979,17 @@ function renderHome() {
   $('#art-caption').textContent = progressCaption(done, th);
   $('#play-label').textContent = t('play');
   $('#play-level').textContent = t('level') + ' ' + s.level;
-  const stars = Object.values(s.stars || {}).reduce((a, b) => a + b, 0);
-  const chip = $('#stars-total');
-  chip.hidden = !stars;
-  chip.innerHTML = ICONS.star + `<span>${stars}</span>`;
-  const gifts = $('#btn-gifts');
-  gifts.hidden = !GIFT.enabled;
-  gifts.innerHTML = ICONS.gift + (s.giftsOpened ? `<span>${s.giftsOpened}</span>` : '');
+  const stars = totalStars(s);
+  const dock = (id, icon, label, badge) => {
+    const b = $(id);
+    b.innerHTML = `<span class="dock-ico glass">${icon}${badge ? `<b class="dock-badge">${badge}</b>` : ''}</span><small>${esc(label)}</small>`;
+    b.setAttribute('aria-label', label);
+  };
+  dock('#btn-gifts', ICONS.gift, t('gifts'), s.giftsOpened || '');
+  dock('#btn-levels', ICONS.levels, t('levels'), stars ? '★ ' + stars : '');
+  dock('#btn-stats', ICONS.stats, t('stats'), '');
+  dock('#btn-settings', ICONS.settings, t('settings'), '');
+  $('#btn-gifts').hidden = !GIFT.enabled;
 }
 
 function showHome() {
@@ -3830,6 +4035,9 @@ function enterGame() {
   setTimeout(() => { if (App.screen === 'game') home.hidden = true; }, 350);
   $('#hud').hidden = false;
   fxClear();
+  FX.confetti.length = 0; // the last level's confetti does not fall onto the new board
+  showBanner(''); // nor does the last level's start card stay up
+  coach('');
   Play.display = makeDisplay(Play.g);
   Play.selected = -1;
   Play.drag = null;
@@ -3852,8 +4060,9 @@ function startLevel(level) {
   s.game = serializeGame();
   writeSave(s);
   enterGame();
+  noteInput();
   if (Play.tut) setTimeout(startTutorial, 700);
-  else setTimeout(() => introduceLevel(Play.g), 450);
+  else introduceLevel(Play.g);
 }
 
 // The first level with a new rule explains it once; every level shows its goal.
@@ -3869,7 +4078,7 @@ function introduceLevel(g) {
     Modal.open(twistSheet(fresh, g, App.theme), { ok: () => { Modal.close(); showGoalBanner(g); } }, { kind: 'twist' });
     return;
   }
-  showGoalBanner(g);
+  setTimeout(() => showGoalBanner(g), 450);
 }
 
 function showGoalBanner(g) {
@@ -3877,29 +4086,134 @@ function showGoalBanner(g) {
   showBanner(goalBannerHtml(g, App.theme), 2800);
 }
 
+// Goes on with the saved game, whatever level it is. False when there is none to restore.
+function resumeSaved() {
+  const s = App.save;
+  if (!s.game) return false;
+  const g = restoreGame(s.game);
+  if (!g) return false;
+  if (!g.targets) g.targets = starTargets(g.level, g.attempt);
+  Play.g = g;
+  Play.history = Array.isArray(s.game.history) ? s.game.history : [];
+  Play.state = 'play';
+  Play.tut = g.level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
+  enterGame();
+  noteInput();
+  if (Play.tut && !Play.history.length) setTimeout(startTutorial, 700);
+  return true;
+}
+
 function continueGame() {
   const s = App.save;
-  if (s.game && s.game.level === s.level) {
-    const g = restoreGame(s.game);
-    if (g) {
-      if (!g.targets) g.targets = starTargets(g.level, g.attempt);
-      Play.g = g;
-      Play.history = Array.isArray(s.game.history) ? s.game.history : [];
-      Play.state = 'play';
-      Play.tut = s.level === 1 && !s.tutorialDone ? { merged: false, cleared: false } : null;
-      enterGame();
-      if (Play.tut && !Play.history.length) setTimeout(startTutorial, 700);
-      return;
-    }
-  }
+  if (s.game && s.game.level === s.level && resumeSaved()) return;
   startLevel(s.level);
 }
 
+// Starts the level again with a new deal: the level on the board, or the current level from home.
 function restartLevel() {
   const s = App.save;
-  s.attempts[s.level] = (s.attempts[s.level] || 0) + 1;
+  const level = App.screen === 'game' && Play.g ? Play.g.level : s.level;
+  s.attempts[level] = (s.attempts[level] || 0) + 1;
   s.game = null;
-  startLevel(s.level);
+  startLevel(level);
+}
+
+// ---------- stats ----------
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function countMove(res) {
+  const st = App.save.stats;
+  st.moves++;
+  st.tiles += res.cleared;
+  const clears = res.events.filter((e) => e.type === 'clear').length;
+  st.bestCombo = Math.max(st.bestCombo, clears);
+  for (const e of res.events) {
+    if (e.type !== 'open') continue;
+    if (e.kind === 'gift') st.presents++;
+    else st.ice++;
+  }
+  const day = today();
+  if (st.lastDay !== day) {
+    st.lastDay = day;
+    st.days++;
+  }
+}
+
+// Play time: counted each second while a level is on screen, the app is visible and
+// there was a touch in the last 2 minutes (a phone put down with the game open does not count).
+const PlayClock = { last: 0, lastInput: 0, unsaved: 0 };
+
+function noteInput() {
+  PlayClock.lastInput = Date.now();
+}
+
+function tickPlayClock() {
+  const now = Date.now();
+  const dt = PlayClock.last ? now - PlayClock.last : 0;
+  PlayClock.last = now;
+  if (!App.save || App.screen !== 'game' || document.hidden) return;
+  if (now - PlayClock.lastInput > 120000) return;
+  const add = Math.max(0, Math.min(dt, 2000));
+  App.save.stats.playMs += add;
+  PlayClock.unsaved += add;
+  if (PlayClock.unsaved >= 15000) {
+    PlayClock.unsaved = 0;
+    writeSave(App.save);
+  }
+}
+
+function openStats() {
+  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats' });
+}
+
+// ---------- level overview ----------
+
+function openLevels() {
+  const s = App.save;
+  Modal.open(levelsSheet(s, App.theme, App.photoCount), {
+    close: () => Modal.close(),
+    level: (b) => {
+      const n = Number(b.dataset.level);
+      if (n > s.level) {
+        toast(t('lockedLevel', { n: s.level }));
+        return;
+      }
+      playLevel(n);
+    },
+  }, { dismissable: true, kind: 'levels', cls: 'levels-sheet' });
+  // Centre the level to play next. Only the sheet scrolls (scrollIntoView would also move the page).
+  requestAnimationFrame(() => {
+    const sheet = $('#sheet');
+    const cur = sheet.querySelector('.lvl.current');
+    if (!cur) return;
+    const sr = sheet.getBoundingClientRect();
+    const cr = cur.getBoundingClientRect();
+    sheet.scrollTop += cr.top + cr.height / 2 - (sr.top + sr.height / 2);
+  });
+}
+
+// Plays level n: a started game of that level goes on; a started game of another level is
+// only given up after asking, when it already has a few moves.
+function playLevel(n) {
+  const s = App.save;
+  if (s.game && s.game.level === n && resumeSaved()) {
+    Modal.close();
+    return;
+  }
+  const go = () => {
+    Modal.close();
+    s.game = null;
+    startLevel(n);
+  };
+  if (s.game && s.game.level !== n && (s.game.moves || 0) >= 3) {
+    confirmThen(t('discardQ', { n: s.game.level }), go, openLevels);
+    return;
+  }
+  go();
 }
 
 function updateHud() {
@@ -3949,13 +4263,14 @@ function place(slot, cell, from) {
   Play.lastCell = cell; // read by the tests
   const disp = Play.display;
   disp.tray[slot] = null;
+  disp.deals[slot] = null;
   disp.stacks[cell] = res.stack.slice();
   const dur = from === 'tap' ? 300 : 130;
   disp.drops[cell] = { t0: performance.now(), dur, dx: start.x - c.x, dy: start.y - c.y, arc: from === 'tap' ? 46 : 0, bounce: true };
   Sound.drop();
   Haptics.light();
   Play.busy = true;
-  App.save.stats.tiles += res.cleared;
+  countMove(res);
   saveNow();
   updateHud();
 
@@ -4017,9 +4332,10 @@ function onWin() {
   s.stars = s.stars || {};
   s.stars[level] = Math.max(s.stars[level] || 0, stars);
   s.stats.wins++;
-  s.level = level + 1;
+  const progressed = level + 1 > s.level;
+  s.level = Math.max(s.level, level + 1);
   s.game = null;
-  s.newFlower = true;
+  if (progressed) s.newFlower = true;
   delete s.attempts[level];
   if (level === 1) s.tutorialDone = true;
   Play.tut = null;
@@ -4033,7 +4349,7 @@ function onWin() {
   setTimeout(() => {
     if (App.screen !== 'game') return;
     Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves), {
-      next: () => { Modal.close(); startLevel(App.save.level); },
+      next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       gift: () => openGift(giftDue, level, true),
     }, { kind: 'win' });
@@ -4246,7 +4562,7 @@ function openGift(k, level, fromWin) {
           renderHome();
         }, 750);
       },
-      next: () => { Modal.close(); startLevel(App.save.level); },
+      next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       close: () => Modal.close(),
     }, { kind: 'gift' });
@@ -4369,6 +4685,9 @@ function bindUi() {
   tap('#btn-hint', doHint);
   tap('#btn-settings', openSettings);
   tap('#btn-gifts', openAlbum);
+  tap('#btn-levels', openLevels);
+  tap('#btn-stats', openStats);
+  document.addEventListener('pointerdown', noteInput, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
   const c = View.canvas;
@@ -4425,6 +4744,7 @@ function boot() {
   showHome();
   refreshPhotoCount().then(() => renderHome());
   requestAnimationFrame(frame);
+  setInterval(tickPlayClock, 1000);
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
   document.addEventListener('visibilitychange', () => { if (document.hidden && App.save) saveNow(); });
@@ -4452,6 +4772,15 @@ function boot() {
     levelDone,
     starsFor,
     updateHud,
+    openLevels,
+    openStats,
+    playLevel,
+    restartLevel,
+    fastForward,
+    showBanner,
+    tickPlayClock,
+    PlayClock,
+    Modal,
   };
 }
 

@@ -502,6 +502,8 @@ function renderFrame(game, now) {
   // Stacks and blocked fields, back to front
   for (const i of L.order) {
     const c = L.cells[i];
+    // a finished drop is cleared even when its stack is gone, so the board can go quiet
+    if (disp.drops[i] && now - disp.drops[i].t0 >= disp.drops[i].dur) disp.drops[i] = null;
     const block = disp.blocks && disp.blocks[i];
     if (block) {
       drawBlock(ctx, c.x + blockShake(i, now), c.y, L.s, block);
@@ -774,6 +776,8 @@ function drawTray(ctx, game, now, pulse) {
       ctx.globalAlpha = 1;
     }
     const st = disp.tray[i];
+    const dealt = disp.deals[i];
+    if (dealt && (!st || now - dealt.t0 >= dealt.dur)) disp.deals[i] = null;
     if (!st || (game.drag && game.drag.moved && game.drag.slot === i)) continue;
     let x = p.x;
     let y = p.y;
