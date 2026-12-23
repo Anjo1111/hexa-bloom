@@ -15,6 +15,8 @@ function bindUi() {
   tap('#btn-levels', openLevels);
   tap('#btn-stats', openStats);
   document.addEventListener('pointerdown', noteInput, true);
+  document.addEventListener('pointerup', forgetFinger, true);
+  document.addEventListener('pointercancel', forgetFinger, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
   const c = View.canvas;

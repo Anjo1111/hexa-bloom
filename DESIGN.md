@@ -1,6 +1,27 @@
-# Hexa Bloom: design notes (v2)
+# Hexa Bloom: design notes (v2.0.1)
 
 A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Version 1 was built on 2026-12-18, version 2 on 2026-12-21. It runs as an installable web app (an icon on the iPhone home screen, full screen, works offline) and as a single HTML file in claude.ai for previewing.
+
+## What changed in v2.0.1 (2026-12-23, review by a newer model)
+Reproduced or measured in v2.0 first, except HB7 and the interruption part of HB10 (from sources and the code). `tests/test_fixes.py` holds the checks; 19 of its 27 fail on v2.0.
+
+| ID | Before | Now |
+|---|---|---|
+| HB1 | A present that was not opened on the win sheet (Start tapped, app closed, home button right after the win) could only be reached by replaying the level | It waits: badge on Gifts, wrapped in the album, offered again on the next win. Messages and photos added later reach her too, whatever level she is on |
+| HB2 | Numbers on the tiles had a contrast of 2.2 to 3.2 to 1; stacks in the tray had none | White numbers with a dark outline, also on the tray and on the stack in the hand |
+| HB3 | The marked field of a hint vanished at the first touch or after 4 seconds, and asking again cost another hint | It stays lit until a stack is placed or undone (30 s at most); the same position is free |
+| HB4 | A second finger on the tray (a resting thumb) took over the drag | It is ignored |
+| HB5 | A turned phone showed a tiny board and a home screen without the Play button (iPhones ignore `orientation` in the manifest) | A note asks to turn the phone back |
+| HB6 | White text on the red-gold buttons: 4.2 down to 1.6 to 1 | New button colours `--btn` and `--badge` in all looks, at least 4.1 to 1; grey texts in Meadow and Paper darker |
+| HB7 | The vibration switch did nothing on iPhones from iOS 26.5 (Apple closed the hidden-switch trick) | The switch shows only where the device can vibrate |
+| HB8 | Any touch ended the running animation at once | Animations go on while she drags the next stack; only placing it, undo or hint ends them |
+| HB9 | "Weihnachten" did not fit its tile in Settings; long sheets hid their close button on small phones | Two rows of looks, the close button stays in view |
+| HB10 | Sounds peaked at -20 to -30 dBFS; after an interruption ('interrupted' on iPhones) they could stay off | About 9 dB louder with a limiter; every touch wakes the sound up |
+| HB11 | Undo still worked in the second after the winning move | It does not |
+| HB12 | A sheet closed within two frames of opening stayed on screen with dead buttons | It closes |
+| HB13 | The page with the personal texts could be indexed by search engines | `noindex` |
+| HB14 | "Start" (home) on the win sheet read like "start the next level"; "ein Zurück extra" | "Zum Baum" or "Zum Garten"; "Zug zurücknehmen" |
+| HB15 | A faint "+10" could stay on the board after a clear, because the last frame was not drawn | One more frame is drawn when the effects end |
 
 ## What changed in v2
 | Area | v1 | v2 |
@@ -87,11 +108,17 @@ Colours are ordered so the first three (used in levels 1-3) are the easiest to t
 - **Offline and updates:** `sw.js` caches the app on the first visit and serves it from the cache. Every build writes a new cache name, so a release is a new service worker; the app reloads into it the next time she is on the home screen.
 - **Saves:** progress, settings and the running level are saved after every move (localStorage), and the app asks the browser to keep its storage.
 - **Sound:** soft synthesized sounds (no files); on iPhone they follow the silent switch.
-- **Haptics:** light taps through the iOS 18 switch method in Safari; full haptics need the App Store build.
+- **Haptics:** none in a web app on iPhones (Safari has no vibration API, and the hidden-switch trick ended with iOS 26.5); they need the App Store build. Android phones vibrate.
 - **Icons:** `tools/make_icons.py` draws the icon (a flower of hex stacks on a starry night) and renders the sizes with Playwright.
 
 ## Making it a real App Store app later
 The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/cli @capacitor/ios`, `npx cap init`, `npx cap add ios`, web directory `docs`). `src/haptics.js` already uses the native Haptics plugin when it is present. Building needs a Mac (or a cloud Mac such as Codemagic or a GitHub macOS runner) and an Apple Developer account ($99 a year) to install it through TestFlight.
+
+## Tests run for v2.0.1 (2026-12-23)
+- **`tests/test_fixes.py`** in Chrome and in WebKit 26.6, the engine family of the iPhone: 54/54 checks. The same checks on v2.0: 8/27.
+- `test_app.py` 43/43, `test_rules.py` 16/16, `test_drag.py` 1,890/1,890 and 32/32, `playthrough.py` levels 1-100 won with 3 retries and no errors, as with v2.0.
+- WebKit: levels 1-40 of v2.0 and 1-20 of v2.0.1 played through without errors; a 12-megapixel photo with a rotation flag is stored and shown upright.
+- **Not tested here:** a real iPhone (feel, heat, sound by ear).
 
 ## Tests run for v2 (2026-12-21)
 - **`tests/playthrough.py`** (whole game from a fresh install, 390x844, German): a bot taking the hint move played levels 1-100 through every screen (greeting, tutorial, rule cards at 6, 9 and 15, win sheets, Anjo's 6 presents at levels 3-18, the full-board sheet and Try again). All 100 won, 3 needed a second try (76, 87, 95), no script errors, no stuck screen. Levels 1-3 and 41 ran in real time (about 1.2 s per move with every animation); one frame of the board takes 0.4 ms to draw (median, max 0.8). Afterwards: stats, the level overview, a locked level, replaying level 2 with Try again, and progress kept after the replay: all passed. Thumbnails of every board: `tests/out/playthrough-boards.jpg`.
@@ -113,4 +140,4 @@ The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/c
 - `src/`: i18n.js (texts), rng.js (seeded random), hex.js (board shapes), rules.js (merging and clearing), levels.js (levels, stacks), hint.js (hint and balance bots), store.js (saves, photos), audio.js, haptics.js, themes.js (looks), gift.js (personal texts), render.js (board drawing), anim.js (animations, snow), ui.js (screens and sheets), game.js (game flow, touch), main.js (start-up), style.css, index.template.html, sw.template.js, manifest.webmanifest.
 - `build.py`: writes `docs/` (the app for GitHub Pages) and `build/artifact.html` (single file for claude.ai). `python build.py --serve` also serves it at http://localhost:8000.
 - `tools/make_icons.py`, `assets/icons/`.
-- `tests/test_app.py`, `tests/test_drag.py`, `tests/test_rules.py`, `tests/playthrough.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium`).
+- `tests/test_app.py`, `tests/test_drag.py`, `tests/test_rules.py`, `tests/test_fixes.py`, `tests/playthrough.py`, `tests/balance.py` (need Python with Playwright: `pip install playwright`, `playwright install chromium webkit`).

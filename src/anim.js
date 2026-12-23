@@ -113,7 +113,9 @@ function playEvents(game, events, hooks, done) {
       const last = t + (e.count - 1) * CLEAR_STAGGER;
       fxSchedule(last + 40, (at) => {
         const c = View.L.cells[e.cell];
-        FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - View.L.s * 0.6, t0: at, dur: 1000 });
+        // above what is left of the stack, so it does not cover its number
+        const rest = disp.stacks[e.cell].length * View.L.th;
+        FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - rest - View.L.s * 0.65, t0: at, dur: 1000 });
         if (n >= 2) FX.floaters.push({ text: t2('combo', n), x: c.x, y: c.y - View.L.s * 1.5, t0: at + 80, dur: 1200, big: true });
         if (hooks && hooks.onClear) hooks.onClear(e);
       });

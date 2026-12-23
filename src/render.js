@@ -190,11 +190,16 @@ function drawLabel(ctx, cx, cy, r, text, shade) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(1, TILT);
-  ctx.fillStyle = shade.label;
-  ctx.font = `800 ${Math.round(r * 0.62)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.font = `900 ${Math.round(r * 0.74)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 0, r * 0.04);
+  // white with a dark outline reads on every tile colour, yellow included
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, r * 0.17);
+  ctx.strokeStyle = shade.label;
+  ctx.strokeText(text, 0, r * 0.05);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(text, 0, r * 0.05);
   ctx.restore();
 }
 
@@ -484,7 +489,7 @@ function renderFrame(game, now) {
 
   // Drop target and hint target
   const target = game.drag ? game.drag.target : -1;
-  const hintCell = game.hint && now - game.hint.t0 < 4000 ? game.hint.cell : -1;
+  const hintCell = game.hint ? game.hint.cell : -1;
   for (const [cell, strong] of [[target, 1], [hintCell, pulse]]) {
     if (cell < 0) continue;
     const c = L.cells[cell];
@@ -542,7 +547,7 @@ function renderFrame(game, now) {
       }
       d.vx += (want.x - d.vx) * 0.45;
       d.vy += (want.y - d.vy) * 0.45;
-      drawStack(ctx, d.vx, d.vy, L.r, L.th, st, { shadow: 0.9 });
+      drawStack(ctx, d.vx, d.vy, L.r, L.th, st, { label: true, shadow: 0.9 });
     }
   }
 
@@ -761,7 +766,7 @@ function drawTray(ctx, game, now, pulse) {
   ctx.fillStyle = T.trayPanel;
   ctx.fill();
   if (T.ambient === 'snow') drawSnowCap(ctx, panelX, L.trayTop + 8, panelW);
-  const hintSlot = game.hint && now - game.hint.t0 < 4000 ? game.hint.slot : -1;
+  const hintSlot = game.hint ? game.hint.slot : -1;
   for (let i = 0; i < 3; i++) {
     const p = L.slots[i];
     ctx.beginPath();
@@ -798,7 +803,7 @@ function drawTray(ctx, game, now, pulse) {
       if (t >= 1) disp.deals[i] = null;
     }
     if (i === game.selected) y -= 12 + 3 * pulse;
-    drawStack(ctx, x, y, r, th, st, { shadow: 0.7 });
+    drawStack(ctx, x, y, r, th, st, { label: true, shadow: 0.7 });
   }
 }
 

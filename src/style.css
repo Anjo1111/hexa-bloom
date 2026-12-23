@@ -9,6 +9,8 @@
   --accent: #7B61FF;
   --accent-2: #FF7DB0;
   --accent-text: #FFFFFF;
+  --btn: linear-gradient(135deg, #6A50F0, #B8479F);
+  --badge: #6A50F0;
   --card: #FFFFFF;
   --card-text: #3B3355;
   --card-soft: #7A7194;
@@ -81,9 +83,9 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   position: absolute; top: -5px; right: -5px;
   min-width: 22px; height: 22px; padding: 0 6px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--badge);
   color: var(--accent-text);
-  font-size: 13px; font-weight: 900; line-height: 22px; text-align: center;
+  font-size: 14px; font-weight: 900; line-height: 22px; text-align: center;
   box-shadow: 0 2px 6px rgba(0,0,0,.2);
   font-variant-numeric: tabular-nums;
 }
@@ -219,7 +221,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .play-btn {
   width: min(100%, 430px);
   height: 82px; border: 0; border-radius: 41px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--btn);
   color: var(--accent-text);
   font-weight: 900; font-size: 28px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
@@ -243,12 +245,12 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .dock-ico svg { width: 27px; height: 27px; }
 .dock-btn:active .dock-ico { transform: scale(.92); }
-.dock-btn small { font-size: 13px; font-weight: 800; color: var(--text-soft); white-space: nowrap; letter-spacing: -.2px; }
+.dock-btn small { font-size: 14px; font-weight: 800; color: var(--text-soft); white-space: nowrap; letter-spacing: -.2px; }
 .dock-badge {
   position: absolute; top: -6px; right: -12px;
   min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
-  font-size: 12.5px; font-weight: 900; font-style: normal; line-height: 24px; text-align: center; white-space: nowrap;
+  background: var(--badge); color: var(--accent-text);
+  font-size: 13.5px; font-weight: 900; font-style: normal; line-height: 24px; text-align: center; white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0,0,0,.22);
 }
 .chip-btn {
@@ -311,7 +313,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .twist-art { display: flex; justify-content: center; align-items: center; min-height: 96px; margin: 2px 0 8px; }
 
 /* ---------- level overview ---------- */
-.levels-sheet { padding-bottom: 0; }
+.foot-sheet { padding-bottom: 0; } /* long sheets keep their close button in view */
 .lvl-summary { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; }
 .lvl-summary svg { width: 21px; height: 21px; color: #F4C430; flex: none; }
 .lvl-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; }
@@ -331,7 +333,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lvl:active .lvl-hex { transform: scale(.92); }
 .lvl.done .lvl-hex { background: rgba(128,128,128,.13); }
 .lvl.current .lvl-hex {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
+  background: var(--btn); color: var(--accent-text);
   animation: lvl-pulse 1.8s ease-in-out infinite;
 }
 @keyframes lvl-pulse { 50% { transform: scale(1.07); } }
@@ -347,7 +349,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lvl-stars i.on { color: #F4C430; }
 .lvl-stars svg, .lvl-lock svg { width: 100%; height: 100%; display: block; }
 .lvl-lock { width: 14px; height: 14px; color: var(--card-soft); opacity: .6; }
-.lvl-now { height: 14px; font-size: 12px; font-weight: 900; line-height: 14px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .4px; }
+.lvl-now { height: 14px; font-size: 12px; font-weight: 900; line-height: 14px; color: var(--card-text); text-transform: uppercase; letter-spacing: .4px; }
 .sheet-foot {
   position: sticky; bottom: 0; z-index: 1;
   margin: 12px -22px 0; padding: 18px 22px 18px;
@@ -366,7 +368,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stat .e { grid-row: 1 / 3; font-size: 24px; line-height: 1; text-align: center; }
 .stat b { font-size: 21px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat b small { font-size: 14px; font-weight: 800; color: var(--card-soft); }
-.stat .l { font-size: 13.5px; font-weight: 700; line-height: 1.2; color: var(--card-soft); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.stat .l { font-size: 14.5px; font-weight: 700; line-height: 1.2; color: var(--card-soft); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 .btn {
   display: block; width: 100%;
   height: 62px; margin-top: 12px;
@@ -375,7 +377,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   transition: transform .15s var(--ease);
 }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); box-shadow: 0 10px 22px rgba(0,0,0,.15); }
+.btn.primary { background: var(--btn); color: var(--accent-text); box-shadow: 0 10px 22px rgba(0,0,0,.15); }
 .btn.secondary { background: rgba(128,128,128,.13); color: var(--card-text); }
 .btn.small { height: 50px; font-size: 18px; }
 .btn-row { display: flex; gap: 10px; }
@@ -408,27 +410,27 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .switch[aria-checked="true"] { background: var(--accent); }
 .switch[aria-checked="true"]::after { transform: translateX(26px); }
-.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .look {
   border: 3px solid transparent; border-radius: 20px;
-  padding: 0; background: none;
+  padding: 5px 5px 7px; background: rgba(128,128,128,.1);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  font-size: 14px; font-weight: 800; color: var(--card-text);
+  font-size: 16px; font-weight: 800; color: var(--card-text);
 }
 .look .sw {
-  width: 100%; aspect-ratio: 1; border-radius: 16px;
+  width: 100%; height: 44px; border-radius: 13px;
   display: grid; place-items: center;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
 }
 .look .sw span { display: flex; gap: 3px; }
-.look .sw i { display: block; width: 12px; height: 12px; border-radius: 50%; }
+.look .sw i { display: block; width: 13px; height: 13px; border-radius: 50%; }
 .look[aria-pressed="true"] { border-color: var(--accent); }
 .look[aria-pressed="true"] .sw { box-shadow: none; }
 .seg { display: flex; background: rgba(128,128,128,.13); border-radius: 18px; padding: 3px; }
 .seg button {
   flex: 1; height: 44px; border: 0; border-radius: 15px;
   background: none; color: var(--card-text);
-  font-size: 16px; font-weight: 800;
+  font-size: 16px; font-weight: 800; padding: 0; white-space: nowrap;
 }
 .seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 
@@ -467,6 +469,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   display: grid; place-items: center; font-size: 30px;
   background: rgba(128,128,128,.15);
 }
+.album-item.waiting { background: rgba(244,196,48,.24); }
+.wiggle-thumb { animation: wiggle 1.6s ease-in-out infinite; }
 .greeting-card { padding-top: 34px; }
 .greeting-card .sign { margin-top: 14px; font-size: 21px; font-style: italic; color: var(--card-text); }
 
@@ -481,6 +485,17 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* iPhones ignore the portrait setting of the manifest, so a turned phone gets a note */
+.rotate { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rotate {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: var(--bg); color: var(--text);
+  }
+  .rotate p { margin: 0; font-size: 22px; font-weight: 800; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .grow, .pop-in, .giftbox.wiggle { animation: none; }
+  .grow, .pop-in, .giftbox.wiggle, .wiggle-thumb, .lvl.current .lvl-hex { animation: none !important; }
 }

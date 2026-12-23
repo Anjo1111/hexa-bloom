@@ -323,6 +323,7 @@ function hideTouchDot() {
 // ---------- sheets ----------
 
 const Modal = {
+  shown: false, // what the last open() or close() asked for; the classes follow a few frames later
   kind: '',
   handlers: {},
   dismissable: false,
@@ -337,17 +338,19 @@ const Modal = {
     Modal.handlers = handlers || {};
     Modal.dismissable = !!(opts && opts.dismissable);
     modal.hidden = false;
+    Modal.shown = true;
     // set the scroll position once the sheet is visible: a hidden sheet keeps the old one
     sheet.scrollTop = keep;
-    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('open')));
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (Modal.shown) modal.classList.add('open'); }));
   },
   close() {
     const modal = $('#modal');
+    Modal.shown = false;
     modal.classList.remove('open');
     Modal.handlers = {};
     Modal.kind = '';
     setTimeout(() => {
-      if (!modal.classList.contains('open')) {
+      if (!Modal.shown) {
         modal.hidden = true;
         $('#sheet').innerHTML = '';
         Modal.revoke();
@@ -355,7 +358,7 @@ const Modal = {
     }, 280);
   },
   isOpen() {
-    return !$('#modal').hidden && $('#modal').classList.contains('open');
+    return Modal.shown;
   },
   url(blob) {
     const u = URL.createObjectURL(blob);
@@ -399,7 +402,11 @@ function winSheet(level, gift, theme, stars, moves) {
     ${stars < 3 ? `<p class="small-note">${esc(t('starsHow'))}</p>` : ''}
     <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
     ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
-    <button class="btn secondary" data-action="home">${esc(t('home'))}</button>`;
+    <button class="btn secondary" data-action="home">${esc(homeLabel(theme))}</button>`;
+}
+
+function homeLabel(theme) {
+  return t(theme.progress === 'tree' ? 'toTree' : 'toGarden');
 }
 
 function fullSheet(canUndo, undosLeft) {
@@ -500,7 +507,7 @@ function levelsSheet(s, theme, photoCount) {
       const gift = giftForLevel(n, photoCount);
       let badge = '';
       if (n % 10 === 0) badge = '<i class="lvl-badge heart">♥</i>';
-      else if (gift && gift > s.giftsOpened) badge = '<i class="lvl-badge">🎁</i>';
+      else if (gift && gift > s.giftsOpened && state !== 'done') badge = '<i class="lvl-badge">🎁</i>';
       const under = state === 'done' ? miniStars(stars[n] || 0)
         : state === 'current' ? `<span class="lvl-now">${esc(t('play'))}</span>`
         : `<span class="lvl-lock">${ICONS.lock}</span>`;
@@ -548,7 +555,7 @@ function statsSheet(s) {
   return `
     <h2>${esc(t('statsTitle'))}</h2>
     <div class="stats-grid">${html}</div>
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }
 
 function settingsSheet(save, photoCount) {
@@ -563,8 +570,8 @@ function settingsSheet(save, photoCount) {
   const langBtn = (id, label) => `<button data-action="lang" data-id="${id}" aria-pressed="${lang === id}">${esc(label)}</button>`;
   return `
     <h2>${esc(t('settings'))}</h2>
-    <div class="set-row"><span>${esc(t('sound'))}</span><button class="switch" role="switch" data-action="sound" aria-checked="${s.sound}"></button></div>
-    <div class="set-row"><span>${esc(t('haptics'))}</span><button class="switch" role="switch" data-action="haptics" aria-checked="${s.haptics}"></button></div>
+    <div class="set-row"><span>${esc(t('sound'))}</span><button class="switch" role="switch" aria-label="${esc(t('sound'))}" data-action="sound" aria-checked="${s.sound}"></button></div>
+    ${Haptics.supported ? `<div class="set-row"><span>${esc(t('haptics'))}</span><button class="switch" role="switch" aria-label="${esc(t('haptics'))}" data-action="haptics" aria-checked="${s.haptics}"></button></div>` : ''}
     <h3>${esc(t('look'))}</h3>
     <div class="looks">${looks}</div>
     <h3>${esc(t('language'))}</h3>
@@ -577,7 +584,7 @@ function settingsSheet(save, photoCount) {
     </div>
     <h3></h3>
     <button class="btn small secondary" data-action="restart">${esc(t('restart'))}</button>
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }
 
 function confirmSheet(question) {
@@ -589,7 +596,7 @@ function confirmSheet(question) {
     </div>`;
 }
 
-function albumSheet(opened, photoUrls) {
+function albumSheet(opened, waiting, photoUrls) {
   let items = `<button class="album-item" data-action="greeting"><span class="thumb">🎄</span><span>${esc(t('greetingCard'))}</span></button>`;
   for (let k = 1; k <= opened; k++) {
     const level = k * GIFT.everyLevels;
@@ -597,11 +604,14 @@ function albumSheet(opened, photoUrls) {
     const thumb = photoUrls[k - 1] ? `<img src="${photoUrls[k - 1]}" alt="">` : '<span class="thumb">💝</span>';
     items += `<button class="album-item" data-action="show" data-k="${k}">${thumb}<span><b>${esc(t('giftN', { n: k }))}</b><br>${esc(msg)}</span></button>`;
   }
-  const next = (opened + 1) * GIFT.everyLevels;
-  const hasMore = opened < Math.max(GIFT.messages.length, photoUrls.length);
+  if (waiting) {
+    items += `<button class="album-item waiting" data-action="unwrap"><span class="thumb wiggle-thumb">🎁</span><span><b>${esc(t('giftN', { n: opened + 1 }))}</b><br>${esc(t('tapToOpen'))}</span></button>`;
+  }
+  const next = (opened + waiting + 1) * GIFT.everyLevels;
+  const hasMore = opened + waiting < Math.max(GIFT.messages.length, photoUrls.length);
   return `
     <h2>${esc(t('gifts'))}</h2>
     <div class="album">${items}</div>
-    ${hasMore ? `<p class="note">${esc(opened ? t('nextGift', { n: next }) : t('noGifts', { n: next }))}</p>` : ''}
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    ${hasMore ? `<p class="note">${esc(opened + waiting ? t('nextGift', { n: next }) : t('noGifts', { n: next }))}</p>` : ''}
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }

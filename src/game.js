@@ -15,6 +15,7 @@ const Play = {
   selected: -1,
   drag: null,
   hint: null,
+  hintPosition: '',
   history: [],
   busy: false,
   state: 'idle',
@@ -136,6 +137,7 @@ function refreshTexts() {
   $('#btn-home').setAttribute('aria-label', t('home'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
+  $('#rotate-text').textContent = t('rotate');
   renderHome();
   updateHud();
 }
@@ -158,7 +160,7 @@ function renderHome() {
     b.innerHTML = `<span class="dock-ico glass">${icon}${badge ? `<b class="dock-badge">${badge}</b>` : ''}</span><small>${esc(label)}</small>`;
     b.setAttribute('aria-label', label);
   };
-  dock('#btn-gifts', ICONS.gift, t('gifts'), s.giftsOpened || '');
+  dock('#btn-gifts', ICONS.gift, t('gifts'), giftsWaiting(s, App.photoCount) || '');
   dock('#btn-levels', ICONS.levels, t('levels'), stars ? '★ ' + stars : '');
   dock('#btn-stats', ICONS.stats, t('stats'), '');
   dock('#btn-settings', ICONS.settings, t('settings'), '');
@@ -340,7 +342,7 @@ function tickPlayClock() {
 }
 
 function openStats() {
-  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats' });
+  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats', cls: 'foot-sheet' });
 }
 
 // ---------- level overview ----------
@@ -357,7 +359,7 @@ function openLevels() {
       }
       playLevel(n);
     },
-  }, { dismissable: true, kind: 'levels', cls: 'levels-sheet' });
+  }, { dismissable: true, kind: 'levels', cls: 'foot-sheet' });
   // Centre the level to play next. Only the sheet scrolls (scrollIntoView would also move the page).
   requestAnimationFrame(() => {
     const sheet = $('#sheet');
@@ -422,6 +424,7 @@ function dealIn(initial) {
 
 function place(slot, cell, from) {
   const g = Play.g;
+  if (Play.busy) fastForward();
   if (Play.busy || Play.state !== 'play' || !g.tray[slot] || !g.stacks[cell] || !isFree(g.stacks, g.blocks, cell)) return false;
   Play.history.push(snapshot());
   if (Play.history.length > 50) Play.history.shift();
@@ -502,6 +505,7 @@ function onWin() {
   const level = Play.g.level;
   const stars = starsFor(Play.g.moves, Play.g.targets);
   Play.state = 'won';
+  dropDrag();
   s.stars = s.stars || {};
   s.stars[level] = Math.max(s.stars[level] || 0, stars);
   s.stats.wins++;
@@ -512,8 +516,7 @@ function onWin() {
   delete s.attempts[level];
   if (level === 1) s.tutorialDone = true;
   Play.tut = null;
-  const k = giftForLevel(level, App.photoCount);
-  const giftDue = k > s.giftsOpened ? k : 0;
+  const giftDue = giftsWaiting(s, App.photoCount) ? s.giftsOpened + 1 : 0;
   writeSave(s);
   Sound.win();
   Haptics.heavy();
@@ -532,6 +535,7 @@ function onWin() {
 
 function onFull() {
   Play.state = 'full';
+  dropDrag();
   saveNow();
   Sound.full();
   Haptics.medium();
@@ -546,7 +550,7 @@ function onFull() {
 
 function doUndo() {
   if (Play.busy) fastForward();
-  if (Play.busy || !Play.g) return;
+  if (Play.busy || !Play.g || (Play.state !== 'play' && Play.state !== 'full')) return;
   const g = Play.g;
   if (g.undos <= 0) {
     toast(t('noUndosLeft'));
@@ -568,6 +572,7 @@ function doUndo() {
   Play.state = 'play';
   Play.selected = -1;
   Play.hint = null;
+  hideTouchDot(); // it would go on pointing at the move from before
   Play.display = makeDisplay(g);
   Sound.undo();
   Haptics.light();
@@ -579,18 +584,23 @@ function doUndo() {
 function doHint() {
   if (Play.busy) fastForward();
   if (Play.busy || Play.state !== 'play') return;
-  if (Play.g.hints <= 0) {
-    toast(t('noHintsLeft'));
-    return;
-  }
   const m = bestMove(Play.g);
   if (!m) return;
-  Play.g.hints--;
-  updateHud();
-  saveNow();
+  // the same position shows the same hint again for free
+  const position = [Play.g.level, Play.g.attempt, Play.g.moves, Play.g.undos, Play.g.rng.state].join('|');
+  if (Play.hintPosition !== position) {
+    if (Play.g.hints <= 0) {
+      toast(t('noHintsLeft'));
+      return;
+    }
+    Play.hintPosition = position;
+    Play.g.hints--;
+    updateHud();
+    saveNow();
+  }
   Play.selected = -1;
   Play.hint = { slot: m.slot, cell: m.cell, t0: performance.now() };
-  showTouchDot(m.slot, m.cell, 3900);
+  showTouchDot(m.slot, m.cell, 5700);
   View.dirty = true;
 }
 
@@ -603,7 +613,16 @@ function startTutorial() {
 
 // ---------- touch input ----------
 
-// Finishes running animations at once, so the next stack can be grabbed right away.
+const HINT_MS = 30000; // a hint stays lit until a stack is placed, at most this long
+
+// Fingers on the screen. A second finger (a resting thumb or palm) never takes over a drag.
+const Fingers = new Set();
+
+function forgetFinger(e) {
+  Fingers.delete(e.pointerId);
+}
+
+// Finishes running animations at once: when a stack is placed, or for undo and hint.
 function fastForward() {
   if (!Play.busy) return;
   fxFlush();
@@ -614,17 +633,18 @@ function fastForward() {
 
 function onPointerDown(e) {
   Sound.unlock();
+  if (e.isPrimary) Fingers.clear(); // a new touch: earlier fingers are gone, even if their end got lost
+  Fingers.add(e.pointerId);
   if (App.screen !== 'game' || Play.state !== 'play' || Modal.isOpen()) return;
+  if (Play.drag && Fingers.has(Play.drag.id)) return;
   const x = e.clientX;
   const y = e.clientY;
-  if (Play.hint) {
-    Play.hint = null;
-    hideTouchDot();
-  }
+  if (Play.hint) hideTouchDot(); // the marked field stays lit until the stack is placed
   showBanner('');
-  if (Play.busy) fastForward();
-  if (Play.busy || Play.state !== 'play') return;
   const slot = hitSlot(x, y);
+  // new stacks that are not on screen yet: finish the last move first
+  if (Play.busy && slot >= 0 && Play.g.tray[slot] && !Play.display.tray[slot]) fastForward();
+  if (Play.state !== 'play') return;
   if (slot >= 0 && Play.display.tray[slot]) {
     Play.display.deals[slot] = null; // grabbing a stack that is still sliding in is fine
     Play.drag = { slot, x, y, x0: x, y0: y, moved: false, target: -1, id: e.pointerId, touch: e.pointerType === 'touch' };
@@ -674,13 +694,9 @@ function onPointerUp(e) {
   if (!d || e.pointerId !== d.id) return;
   Play.drag = null;
   if (d.moved) {
-    if (d.target >= 0) {
-      place(d.slot, d.target, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
-    } else {
-      // glide back to the tray
-      const p = View.L.slots[d.slot];
-      const from = d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy };
-      Play.display.deals[d.slot] = { t0: performance.now(), dur: 260, dx: from.x - p.x, dy: from.y - p.y, back: true };
+    const from = d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy };
+    if (d.target < 0 || !place(d.slot, d.target, from)) {
+      glideBack(d, from);
       Sound.tap();
     }
   } else {
@@ -691,11 +707,23 @@ function onPointerUp(e) {
   View.dirty = true;
 }
 
+function glideBack(d, from) {
+  const p = View.L.slots[d.slot];
+  Play.display.deals[d.slot] = { t0: performance.now(), dur: 260, dx: from.x - p.x, dy: from.y - p.y, back: true };
+  View.dirty = true;
+}
+
+// The stack in hand goes back to the tray (interrupted touch, or the level just ended).
+function dropDrag() {
+  const d = Play.drag;
+  if (!d) return;
+  Play.drag = null;
+  if (d.moved) glideBack(d, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
+  View.dirty = true;
+}
+
 function onPointerCancel(e) {
-  if (Play.drag && e.pointerId === Play.drag.id) {
-    Play.drag = null;
-    View.dirty = true;
-  }
+  if (Play.drag && e.pointerId === Play.drag.id) dropDrag();
 }
 
 // ---------- sheets ----------
@@ -729,7 +757,7 @@ function openGift(k, level, fromWin) {
         writeSave(App.save);
         setTimeout(() => {
           const buttons = fromWin
-            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(t('home'))}</button>`
+            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(homeLabel(App.theme))}</button>`
             : `<button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
           $('#sheet').innerHTML = giftOpenHtml(msg, url) + buttons;
           renderHome();
@@ -745,16 +773,18 @@ function openGift(k, level, fromWin) {
 function openAlbum() {
   Photos.list().then((photos) => {
     const opened = App.save.giftsOpened;
+    const waiting = giftsWaiting(App.save, photos.length);
     const urls = photos.map((p, i) => (i < opened ? Modal.url(p.blob) : ''));
-    const show = () => Modal.open(albumSheet(opened, urls), {
+    const show = () => Modal.open(albumSheet(opened, waiting, urls), {
       close: () => Modal.close(),
+      unwrap: () => openGift(opened + 1, App.save.level - 1, false),
       greeting: () => showGreeting(show),
       show: (b) => {
         const k = Number(b.dataset.k);
         Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1]) +
           `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`, { back: show }, { kind: 'gift' });
       },
-    }, { dismissable: true, kind: 'album' });
+    }, { dismissable: true, kind: 'album', cls: 'foot-sheet' });
     show();
   });
 }
@@ -765,7 +795,7 @@ function confirmThen(question, yes, no) {
 
 function openSettings() {
   const s = App.save.settings;
-  const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings' });
+  const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings', cls: 'foot-sheet' });
   const handlers = {
     close: () => Modal.close(),
     sound: (b) => {
@@ -830,7 +860,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (App.screen !== 'game' || !Play.g || !View.L) return;
   fxUpdate(now);
-  if (Play.hint && now - Play.hint.t0 >= 4000) {
+  if (Play.hint && !Play.drag && now - Play.hint.t0 >= HINT_MS) {
     Play.hint = null;
     View.dirty = true;
   }
@@ -839,6 +869,7 @@ function frame(now) {
     d.drops.some(Boolean) || d.deals.some(Boolean);
   if (moving || View.dirty) {
     renderFrame(Play, now);
-    View.dirty = false;
+    // one more frame after the last effect ends, or its last trace ("+10") stays on the board
+    View.dirty = !!moving;
   }
 }

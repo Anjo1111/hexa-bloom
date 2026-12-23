@@ -269,7 +269,7 @@ def main():
         page.click('#btn-hint')
         page.wait_for_timeout(250)
         hint_toast = page.inner_text('#toast')
-        check('no undos left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-undo').classList.contains('empty')") and 'Kein Zurück' in undo_toast, undo_toast)
+        check('no undos left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-undo').classList.contains('empty')") and 'nichts mehr zurücknehmen' in undo_toast, undo_toast)
         check('no hints left: the button is dimmed and a tap says why', page.evaluate("document.getElementById('btn-hint').classList.contains('empty')") and 'Keine Tipps' in hint_toast, hint_toast)
 
         # --- new rules: each is introduced once with a card ---

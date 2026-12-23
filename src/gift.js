@@ -31,6 +31,21 @@ function giftForLevel(level, photoCount) {
   return k <= Math.max(GIFT.messages.length, photoCount) ? k : 0;
 }
 
+// How many presents exist, how many are earned by the finished levels, and which one waits
+// to be unwrapped. Presents open in order, so one skipped on the win sheet stays waiting
+// (win sheet, gift album, badge on the home screen) and later messages or photos count too.
+function giftTotal(photoCount) {
+  return GIFT.enabled ? Math.max(GIFT.messages.length, photoCount) : 0;
+}
+
+function giftsEarned(save, photoCount) {
+  return Math.min(giftTotal(photoCount), Math.floor((save.level - 1) / GIFT.everyLevels));
+}
+
+function giftsWaiting(save, photoCount) {
+  return Math.max(0, giftsEarned(save, photoCount) - save.giftsOpened);
+}
+
 function giftMessage(k, level) {
   const msg = GIFT.messages[k - 1];
   return msg ? msg.replace('{level}', String(level)) : '';

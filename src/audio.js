@@ -16,10 +16,19 @@ const Sound = (() => {
         return null;
       }
       master = ctx.createGain();
-      master.gain.value = 0.55;
-      master.connect(ctx.destination);
+      // v2.0 peaked at -20 to -30 dBFS, quiet for a phone speaker; with the limiter about 9 dB more
+      master.gain.value = 0.95;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+      master.connect(limiter);
+      limiter.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // iPhones also use the state 'interrupted' (a call, the app switcher)
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
 

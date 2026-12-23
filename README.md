@@ -9,6 +9,6 @@ A calm hex-stacking puzzle for the phone. Drag stacks of coloured hexagons onto 
 ## Build
 - Source in `src/`, built with `python build.py` into `docs/` (served by GitHub Pages from `main` /docs) and `build/artifact.html` (single file, not in git).
 - `python build.py --serve` serves `docs/` at http://localhost:8000.
-- Tests (Python with Playwright): `python tests/test_app.py`, `python tests/test_drag.py`, `python tests/test_rules.py`, `python tests/playthrough.py`, `python tests/balance.py`.
+- Tests (Python with Playwright): `python tests/test_app.py`, `python tests/test_drag.py`, `python tests/test_rules.py`, `python tests/test_fixes.py`, `python tests/playthrough.py`, `python tests/balance.py`.
 
 Design notes, rules, levels and test results: [DESIGN.md](DESIGN.md).

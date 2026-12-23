@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0D203D">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,6 +28,8 @@
   --accent: #7B61FF;
   --accent-2: #FF7DB0;
   --accent-text: #FFFFFF;
+  --btn: linear-gradient(135deg, #6A50F0, #B8479F);
+  --badge: #6A50F0;
   --card: #FFFFFF;
   --card-text: #3B3355;
   --card-soft: #7A7194;
@@ -99,9 +102,9 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   position: absolute; top: -5px; right: -5px;
   min-width: 22px; height: 22px; padding: 0 6px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--badge);
   color: var(--accent-text);
-  font-size: 13px; font-weight: 900; line-height: 22px; text-align: center;
+  font-size: 14px; font-weight: 900; line-height: 22px; text-align: center;
   box-shadow: 0 2px 6px rgba(0,0,0,.2);
   font-variant-numeric: tabular-nums;
 }
@@ -237,7 +240,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .play-btn {
   width: min(100%, 430px);
   height: 82px; border: 0; border-radius: 41px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--btn);
   color: var(--accent-text);
   font-weight: 900; font-size: 28px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
@@ -261,12 +264,12 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .dock-ico svg { width: 27px; height: 27px; }
 .dock-btn:active .dock-ico { transform: scale(.92); }
-.dock-btn small { font-size: 13px; font-weight: 800; color: var(--text-soft); white-space: nowrap; letter-spacing: -.2px; }
+.dock-btn small { font-size: 14px; font-weight: 800; color: var(--text-soft); white-space: nowrap; letter-spacing: -.2px; }
 .dock-badge {
   position: absolute; top: -6px; right: -12px;
   min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
-  font-size: 12.5px; font-weight: 900; font-style: normal; line-height: 24px; text-align: center; white-space: nowrap;
+  background: var(--badge); color: var(--accent-text);
+  font-size: 13.5px; font-weight: 900; font-style: normal; line-height: 24px; text-align: center; white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0,0,0,.22);
 }
 .chip-btn {
@@ -329,7 +332,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .twist-art { display: flex; justify-content: center; align-items: center; min-height: 96px; margin: 2px 0 8px; }
 
 /* ---------- level overview ---------- */
-.levels-sheet { padding-bottom: 0; }
+.foot-sheet { padding-bottom: 0; } /* long sheets keep their close button in view */
 .lvl-summary { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; }
 .lvl-summary svg { width: 21px; height: 21px; color: #F4C430; flex: none; }
 .lvl-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; }
@@ -349,7 +352,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lvl:active .lvl-hex { transform: scale(.92); }
 .lvl.done .lvl-hex { background: rgba(128,128,128,.13); }
 .lvl.current .lvl-hex {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text);
+  background: var(--btn); color: var(--accent-text);
   animation: lvl-pulse 1.8s ease-in-out infinite;
 }
 @keyframes lvl-pulse { 50% { transform: scale(1.07); } }
@@ -365,7 +368,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lvl-stars i.on { color: #F4C430; }
 .lvl-stars svg, .lvl-lock svg { width: 100%; height: 100%; display: block; }
 .lvl-lock { width: 14px; height: 14px; color: var(--card-soft); opacity: .6; }
-.lvl-now { height: 14px; font-size: 12px; font-weight: 900; line-height: 14px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .4px; }
+.lvl-now { height: 14px; font-size: 12px; font-weight: 900; line-height: 14px; color: var(--card-text); text-transform: uppercase; letter-spacing: .4px; }
 .sheet-foot {
   position: sticky; bottom: 0; z-index: 1;
   margin: 12px -22px 0; padding: 18px 22px 18px;
@@ -384,7 +387,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .stat .e { grid-row: 1 / 3; font-size: 24px; line-height: 1; text-align: center; }
 .stat b { font-size: 21px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat b small { font-size: 14px; font-weight: 800; color: var(--card-soft); }
-.stat .l { font-size: 13.5px; font-weight: 700; line-height: 1.2; color: var(--card-soft); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.stat .l { font-size: 14.5px; font-weight: 700; line-height: 1.2; color: var(--card-soft); hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 .btn {
   display: block; width: 100%;
   height: 62px; margin-top: 12px;
@@ -393,7 +396,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   transition: transform .15s var(--ease);
 }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); box-shadow: 0 10px 22px rgba(0,0,0,.15); }
+.btn.primary { background: var(--btn); color: var(--accent-text); box-shadow: 0 10px 22px rgba(0,0,0,.15); }
 .btn.secondary { background: rgba(128,128,128,.13); color: var(--card-text); }
 .btn.small { height: 50px; font-size: 18px; }
 .btn-row { display: flex; gap: 10px; }
@@ -426,27 +429,27 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .switch[aria-checked="true"] { background: var(--accent); }
 .switch[aria-checked="true"]::after { transform: translateX(26px); }
-.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .look {
   border: 3px solid transparent; border-radius: 20px;
-  padding: 0; background: none;
+  padding: 5px 5px 7px; background: rgba(128,128,128,.1);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  font-size: 14px; font-weight: 800; color: var(--card-text);
+  font-size: 16px; font-weight: 800; color: var(--card-text);
 }
 .look .sw {
-  width: 100%; aspect-ratio: 1; border-radius: 16px;
+  width: 100%; height: 44px; border-radius: 13px;
   display: grid; place-items: center;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
 }
 .look .sw span { display: flex; gap: 3px; }
-.look .sw i { display: block; width: 12px; height: 12px; border-radius: 50%; }
+.look .sw i { display: block; width: 13px; height: 13px; border-radius: 50%; }
 .look[aria-pressed="true"] { border-color: var(--accent); }
 .look[aria-pressed="true"] .sw { box-shadow: none; }
 .seg { display: flex; background: rgba(128,128,128,.13); border-radius: 18px; padding: 3px; }
 .seg button {
   flex: 1; height: 44px; border: 0; border-radius: 15px;
   background: none; color: var(--card-text);
-  font-size: 16px; font-weight: 800;
+  font-size: 16px; font-weight: 800; padding: 0; white-space: nowrap;
 }
 .seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
 
@@ -485,6 +488,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   display: grid; place-items: center; font-size: 30px;
   background: rgba(128,128,128,.15);
 }
+.album-item.waiting { background: rgba(244,196,48,.24); }
+.wiggle-thumb { animation: wiggle 1.6s ease-in-out infinite; }
 .greeting-card { padding-top: 34px; }
 .greeting-card .sign { margin-top: 14px; font-size: 21px; font-style: italic; color: var(--card-text); }
 
@@ -499,8 +504,19 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* iPhones ignore the portrait setting of the manifest, so a turned phone gets a note */
+.rotate { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rotate {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: var(--bg); color: var(--text);
+  }
+  .rotate p { margin: 0; font-size: 22px; font-weight: 800; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .grow, .pop-in, .giftbox.wiggle { animation: none; }
+  .grow, .pop-in, .giftbox.wiggle, .wiggle-thumb, .lvl.current .lvl-hex { animation: none !important; }
 }
 
 </style>
@@ -550,12 +566,13 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 <div id="modal" class="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="rotate" class="rotate"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="21" y="8" width="22" height="40" rx="5"/><path d="M29 42h6"/><path d="M52 30a21 21 0 0 1-17 26"/><path d="M41 51l-6.5 5 5.5 6"/></svg><p id="rotate-text"></p></div>
 <input type="file" id="photo-input" accept="image/*" multiple hidden>
 
 <script>
 (function () {
 "use strict";
-window.HB_BUILD = {"version": "2.0.0", "artifact": false};
+window.HB_BUILD = {"version": "2.0.1", "artifact": false};
 // ===== i18n.js =====
 // Text in English and German. The language follows the phone unless set in Settings.
 
@@ -568,14 +585,17 @@ const STRINGS = {
     flowerPlanted: 'A new flower grows in your garden',
     next: 'Next level',
     home: 'Home',
+    toTree: 'To the tree',
+    toGarden: 'To the garden',
+    rotate: 'Please turn your phone upright',
     full: 'The board is full',
     fullSub: 'Undo a move, or start the level again.',
     undo: 'Undo',
     retry: 'Try again',
     hint: 'Hint',
     tut1: 'Drag a stack onto the board',
-    tut2: 'Same colors slide together',
-    tut3: 'Ten of one color disappear',
+    tut2: 'Same colours slide together',
+    tut3: 'Ten of one colour disappear',
     tut4: 'Clear {n} tiles to finish the level',
     gardenEmpty: 'Finish a level to plant your first flower',
     gardenOne: '1 flower in your garden',
@@ -663,10 +683,13 @@ const STRINGS = {
     levelDone: 'Level {n} geschafft',
     flowerPlanted: 'Eine neue Blume wächst in deinem Garten',
     next: 'Nächstes Level',
-    home: 'Start',
+    home: 'Startseite',
+    toTree: 'Zum Baum',
+    toGarden: 'Zum Garten',
+    rotate: 'Bitte halte dein Handy hochkant',
     full: 'Das Feld ist voll',
     fullSub: 'Nimm einen Zug zurück oder starte das Level neu.',
-    undo: 'Zurück',
+    undo: 'Zug zurücknehmen',
     retry: 'Nochmal',
     hint: 'Tipp',
     tut1: 'Ziehe einen Stapel auf das Feld',
@@ -732,10 +755,10 @@ const STRINGS = {
     statIce: 'Eisfelder getaut',
     statDays: 'Tage gespielt',
     statGifts: 'Geschenke ausgepackt',
-    noUndosLeft: 'Kein Zurück mehr in diesem Level',
+    noUndosLeft: 'In diesem Level kannst du nichts mehr zurücknehmen',
     noHintsLeft: 'Keine Tipps mehr in diesem Level',
     combo: 'Combo ×{n}!',
-    plusUndo: '+1 Zurück',
+    plusUndo: '+1 Zug zurück',
     goalTotal: 'Räume {n} Plättchen ab',
     goalColors: 'Räume diese Farben ab:',
     heartLevel: 'Ein Herz, nur für dich ♥',
@@ -745,9 +768,9 @@ const STRINGS = {
     twistGoalsTitle: 'Farbziele',
     twistGoalsText: 'Jetzt zählen nur bestimmte Farben. Räume die Farben oben ab, dann ist das Level geschafft.',
     twistGiftsTitle: 'Päckchen',
-    twistGiftsText: 'Ein Päckchen blockiert ein Feld. Räume zweimal direkt daneben Plättchen ab, dann geht es auf. Jedes Päckchen gibt dir ein Zurück extra.',
-    undoLeft: 'Zurück (noch {n})',
-    fullSubNoUndo: 'Kein Zurück mehr übrig. Starte das Level neu – du schaffst das!',
+    twistGiftsText: 'Ein Päckchen blockiert ein Feld. Räume zweimal direkt daneben Plättchen ab, dann geht es auf. Dafür darfst du einen Zug mehr zurücknehmen.',
+    undoLeft: 'Zug zurück (noch {n})',
+    fullSubNoUndo: 'Diesmal hat es nicht gereicht. Starte das Level neu – du schaffst das!',
     movesDone: '{n} Züge',
     starsHow: 'Weniger Züge, mehr Sterne',
     stars: 'Sterne',
@@ -1567,10 +1590,19 @@ const Sound = (() => {
         return null;
       }
       master = ctx.createGain();
-      master.gain.value = 0.55;
-      master.connect(ctx.destination);
+      // v2.0 peaked at -20 to -30 dBFS, quiet for a phone speaker; with the limiter about 9 dB more
+      master.gain.value = 0.95;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+      master.connect(limiter);
+      limiter.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // iPhones also use the state 'interrupted' (a call, the app switcher)
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
 
@@ -1647,44 +1679,27 @@ const Sound = (() => {
 
 // ===== haptics.js =====
 // Haptic taps. In a future App Store build (Capacitor) the native Haptics plugin is used.
-// Android browsers have navigator.vibrate. iPhone Safari has no vibration API; since
-// iOS 18 toggling a hidden switch control gives a light tap, which is used here.
+// Android browsers have navigator.vibrate. iPhone Safari has no vibration API, and since
+// iOS 26.5 the old trick (a script toggling a hidden switch control) does nothing either, so
+// on an iPhone web app there are no haptics and Settings does not offer them.
 
 const Haptics = (() => {
   let enabled = true;
-  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-  function iosTap() {
-    const label = document.createElement('label');
-    label.setAttribute('aria-hidden', 'true');
-    label.style.display = 'none';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('switch', '');
-    label.appendChild(input);
-    document.head.appendChild(label);
-    label.click();
-    document.head.removeChild(label);
-  }
+  const native = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
 
   function fire(strength) {
     if (!enabled) return;
     try {
-      const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
-      if (cap) {
-        cap.impact({ style: strength === 2 ? 'HEAVY' : strength === 1 ? 'MEDIUM' : 'LIGHT' });
-      } else if (navigator.vibrate) {
-        navigator.vibrate(strength === 2 ? 28 : strength === 1 ? 16 : 8);
-      } else if (isIOS) {
-        iosTap();
-      }
+      const cap = native();
+      if (cap) cap.impact({ style: strength === 2 ? 'HEAVY' : strength === 1 ? 'MEDIUM' : 'LIGHT' });
+      else if (navigator.vibrate) navigator.vibrate(strength === 2 ? 28 : strength === 1 ? 16 : 8);
     } catch (e) {
       // Haptics are a bonus; never let them break the game.
     }
   }
 
   return {
+    get supported() { return !!(native() || navigator.vibrate); },
     setEnabled(v) { enabled = !!v; },
     light() { fire(0); },
     medium() { fire(1); },
@@ -1712,6 +1727,8 @@ const THEMES = {
       '--accent': '#E63946',
       '--accent-2': '#F4C430',
       '--accent-text': '#FFFFFF',
+      '--btn': 'linear-gradient(135deg, #CF2438, #D9501F)', // white text needs at least 4:1 on it
+      '--badge': '#CF2438',
       '--card': 'rgb(255,253,248)',
       '--card-text': '#1E2B44',
       '--card-soft': '#5B6880',
@@ -1742,17 +1759,19 @@ const THEMES = {
     css: {
       '--bg': 'radial-gradient(120% 60% at 15% 8%, #FFE9D6 0%, rgba(255,233,214,0) 60%), radial-gradient(110% 55% at 95% 95%, #DCEBFF 0%, rgba(220,235,255,0) 60%), linear-gradient(180deg, #FFF7EC 0%, #F8EEF6 55%, #EEF3F8 100%)',
       '--text': '#3B3355',
-      '--text-soft': '#7A7194',
+      '--text-soft': '#655C80',
       '--glass': 'rgba(255,255,255,0.62)',
       '--glass-border': 'rgba(255,255,255,0.9)',
       '--glass-shadow': '0 8px 22px rgba(80,60,120,0.12)',
       '--accent': '#7B61FF',
       '--accent-2': '#FF7DB0',
       '--accent-text': '#FFFFFF',
+      '--btn': 'linear-gradient(135deg, #6A50F0, #B8479F)',
+      '--badge': '#6A50F0',
       '--card': 'rgb(255,255,255)',
       '--card-text': '#3B3355',
-      '--card-soft': '#7A7194',
-      '--track': 'rgba(255,255,255,0.75)',
+      '--card-soft': '#655C80',
+      '--track': 'rgba(110,90,150,0.18)',
       '--theme-color': '#FFF7EC',
     },
     plate: 'rgba(255,255,255,0.45)',
@@ -1785,6 +1804,8 @@ const THEMES = {
       '--accent': '#A88BFF',
       '--accent-2': '#FF8AC9',
       '--accent-text': '#1B1838',
+      '--btn': 'linear-gradient(135deg, #A88BFF, #FF8AC9)',
+      '--badge': '#C2AEFF',
       '--card': 'rgb(40,34,78)',
       '--card-text': '#F3F0FF',
       '--card-soft': '#B9B2D9',
@@ -1814,16 +1835,18 @@ const THEMES = {
     css: {
       '--bg': 'linear-gradient(180deg, #F5F1E9 0%, #F1ECE2 100%)',
       '--text': '#34312B',
-      '--text-soft': '#8A8476',
+      '--text-soft': '#6C665A',
       '--glass': 'rgba(255,255,255,0.92)',
       '--glass-border': '#E3DDD0',
       '--glass-shadow': '0 2px 8px rgba(60,50,30,0.08)',
       '--accent': '#D9604C',
       '--accent-2': '#E3B23C',
       '--accent-text': '#FFFFFF',
+      '--btn': 'linear-gradient(135deg, #B84836, #BC5C22)',
+      '--badge': '#B84836',
       '--card': '#FFFFFF',
       '--card-text': '#34312B',
-      '--card-soft': '#8A8476',
+      '--card-soft': '#6C665A',
       '--track': '#E7E1D6',
       '--theme-color': '#F5F1E9',
     },
@@ -1878,7 +1901,7 @@ function tileShades(theme) {
       side: rgbStr(mixRgb(base, black, theme.tile.side)),
       edge: rgbStr(mixRgb(base, black, theme.tile.edge), 0.55),
       gloss: rgbStr(mixRgb(base, white, 0.55), theme.tile.gloss),
-      label: rgbStr(mixRgb(base, black, 0.55), 0.9),
+      label: rgbStr(mixRgb(base, black, 0.78), 0.92), // outline of the white number
       under: rgbStr(mixRgb(base, black, 0.4)),
       light: rgbStr(mixRgb(base, white, 0.35)),
       hex,
@@ -1918,6 +1941,21 @@ function giftForLevel(level, photoCount) {
   if (!GIFT.enabled || level % GIFT.everyLevels !== 0) return 0;
   const k = level / GIFT.everyLevels;
   return k <= Math.max(GIFT.messages.length, photoCount) ? k : 0;
+}
+
+// How many presents exist, how many are earned by the finished levels, and which one waits
+// to be unwrapped. Presents open in order, so one skipped on the win sheet stays waiting
+// (win sheet, gift album, badge on the home screen) and later messages or photos count too.
+function giftTotal(photoCount) {
+  return GIFT.enabled ? Math.max(GIFT.messages.length, photoCount) : 0;
+}
+
+function giftsEarned(save, photoCount) {
+  return Math.min(giftTotal(photoCount), Math.floor((save.level - 1) / GIFT.everyLevels));
+}
+
+function giftsWaiting(save, photoCount) {
+  return Math.max(0, giftsEarned(save, photoCount) - save.giftsOpened);
 }
 
 function giftMessage(k, level) {
@@ -2118,11 +2156,16 @@ function drawLabel(ctx, cx, cy, r, text, shade) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(1, TILT);
-  ctx.fillStyle = shade.label;
-  ctx.font = `800 ${Math.round(r * 0.62)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.font = `900 ${Math.round(r * 0.74)}px ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 0, r * 0.04);
+  // white with a dark outline reads on every tile colour, yellow included
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, r * 0.17);
+  ctx.strokeStyle = shade.label;
+  ctx.strokeText(text, 0, r * 0.05);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(text, 0, r * 0.05);
   ctx.restore();
 }
 
@@ -2412,7 +2455,7 @@ function renderFrame(game, now) {
 
   // Drop target and hint target
   const target = game.drag ? game.drag.target : -1;
-  const hintCell = game.hint && now - game.hint.t0 < 4000 ? game.hint.cell : -1;
+  const hintCell = game.hint ? game.hint.cell : -1;
   for (const [cell, strong] of [[target, 1], [hintCell, pulse]]) {
     if (cell < 0) continue;
     const c = L.cells[cell];
@@ -2470,7 +2513,7 @@ function renderFrame(game, now) {
       }
       d.vx += (want.x - d.vx) * 0.45;
       d.vy += (want.y - d.vy) * 0.45;
-      drawStack(ctx, d.vx, d.vy, L.r, L.th, st, { shadow: 0.9 });
+      drawStack(ctx, d.vx, d.vy, L.r, L.th, st, { label: true, shadow: 0.9 });
     }
   }
 
@@ -2689,7 +2732,7 @@ function drawTray(ctx, game, now, pulse) {
   ctx.fillStyle = T.trayPanel;
   ctx.fill();
   if (T.ambient === 'snow') drawSnowCap(ctx, panelX, L.trayTop + 8, panelW);
-  const hintSlot = game.hint && now - game.hint.t0 < 4000 ? game.hint.slot : -1;
+  const hintSlot = game.hint ? game.hint.slot : -1;
   for (let i = 0; i < 3; i++) {
     const p = L.slots[i];
     ctx.beginPath();
@@ -2726,7 +2769,7 @@ function drawTray(ctx, game, now, pulse) {
       if (t >= 1) disp.deals[i] = null;
     }
     if (i === game.selected) y -= 12 + 3 * pulse;
-    drawStack(ctx, x, y, r, th, st, { shadow: 0.7 });
+    drawStack(ctx, x, y, r, th, st, { label: true, shadow: 0.7 });
   }
 }
 
@@ -2883,7 +2926,9 @@ function playEvents(game, events, hooks, done) {
       const last = t + (e.count - 1) * CLEAR_STAGGER;
       fxSchedule(last + 40, (at) => {
         const c = View.L.cells[e.cell];
-        FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - View.L.s * 0.6, t0: at, dur: 1000 });
+        // above what is left of the stack, so it does not cover its number
+        const rest = disp.stacks[e.cell].length * View.L.th;
+        FX.floaters.push({ text: '+' + e.count, x: c.x, y: c.y - rest - View.L.s * 0.65, t0: at, dur: 1000 });
         if (n >= 2) FX.floaters.push({ text: t2('combo', n), x: c.x, y: c.y - View.L.s * 1.5, t0: at + 80, dur: 1200, big: true });
         if (hooks && hooks.onClear) hooks.onClear(e);
       });
@@ -3541,6 +3586,7 @@ function hideTouchDot() {
 // ---------- sheets ----------
 
 const Modal = {
+  shown: false, // what the last open() or close() asked for; the classes follow a few frames later
   kind: '',
   handlers: {},
   dismissable: false,
@@ -3555,17 +3601,19 @@ const Modal = {
     Modal.handlers = handlers || {};
     Modal.dismissable = !!(opts && opts.dismissable);
     modal.hidden = false;
+    Modal.shown = true;
     // set the scroll position once the sheet is visible: a hidden sheet keeps the old one
     sheet.scrollTop = keep;
-    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('open')));
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (Modal.shown) modal.classList.add('open'); }));
   },
   close() {
     const modal = $('#modal');
+    Modal.shown = false;
     modal.classList.remove('open');
     Modal.handlers = {};
     Modal.kind = '';
     setTimeout(() => {
-      if (!modal.classList.contains('open')) {
+      if (!Modal.shown) {
         modal.hidden = true;
         $('#sheet').innerHTML = '';
         Modal.revoke();
@@ -3573,7 +3621,7 @@ const Modal = {
     }, 280);
   },
   isOpen() {
-    return !$('#modal').hidden && $('#modal').classList.contains('open');
+    return Modal.shown;
   },
   url(blob) {
     const u = URL.createObjectURL(blob);
@@ -3617,7 +3665,11 @@ function winSheet(level, gift, theme, stars, moves) {
     ${stars < 3 ? `<p class="small-note">${esc(t('starsHow'))}</p>` : ''}
     <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
     ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
-    <button class="btn secondary" data-action="home">${esc(t('home'))}</button>`;
+    <button class="btn secondary" data-action="home">${esc(homeLabel(theme))}</button>`;
+}
+
+function homeLabel(theme) {
+  return t(theme.progress === 'tree' ? 'toTree' : 'toGarden');
 }
 
 function fullSheet(canUndo, undosLeft) {
@@ -3718,7 +3770,7 @@ function levelsSheet(s, theme, photoCount) {
       const gift = giftForLevel(n, photoCount);
       let badge = '';
       if (n % 10 === 0) badge = '<i class="lvl-badge heart">♥</i>';
-      else if (gift && gift > s.giftsOpened) badge = '<i class="lvl-badge">🎁</i>';
+      else if (gift && gift > s.giftsOpened && state !== 'done') badge = '<i class="lvl-badge">🎁</i>';
       const under = state === 'done' ? miniStars(stars[n] || 0)
         : state === 'current' ? `<span class="lvl-now">${esc(t('play'))}</span>`
         : `<span class="lvl-lock">${ICONS.lock}</span>`;
@@ -3766,7 +3818,7 @@ function statsSheet(s) {
   return `
     <h2>${esc(t('statsTitle'))}</h2>
     <div class="stats-grid">${html}</div>
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }
 
 function settingsSheet(save, photoCount) {
@@ -3781,8 +3833,8 @@ function settingsSheet(save, photoCount) {
   const langBtn = (id, label) => `<button data-action="lang" data-id="${id}" aria-pressed="${lang === id}">${esc(label)}</button>`;
   return `
     <h2>${esc(t('settings'))}</h2>
-    <div class="set-row"><span>${esc(t('sound'))}</span><button class="switch" role="switch" data-action="sound" aria-checked="${s.sound}"></button></div>
-    <div class="set-row"><span>${esc(t('haptics'))}</span><button class="switch" role="switch" data-action="haptics" aria-checked="${s.haptics}"></button></div>
+    <div class="set-row"><span>${esc(t('sound'))}</span><button class="switch" role="switch" aria-label="${esc(t('sound'))}" data-action="sound" aria-checked="${s.sound}"></button></div>
+    ${Haptics.supported ? `<div class="set-row"><span>${esc(t('haptics'))}</span><button class="switch" role="switch" aria-label="${esc(t('haptics'))}" data-action="haptics" aria-checked="${s.haptics}"></button></div>` : ''}
     <h3>${esc(t('look'))}</h3>
     <div class="looks">${looks}</div>
     <h3>${esc(t('language'))}</h3>
@@ -3795,7 +3847,7 @@ function settingsSheet(save, photoCount) {
     </div>
     <h3></h3>
     <button class="btn small secondary" data-action="restart">${esc(t('restart'))}</button>
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }
 
 function confirmSheet(question) {
@@ -3807,7 +3859,7 @@ function confirmSheet(question) {
     </div>`;
 }
 
-function albumSheet(opened, photoUrls) {
+function albumSheet(opened, waiting, photoUrls) {
   let items = `<button class="album-item" data-action="greeting"><span class="thumb">🎄</span><span>${esc(t('greetingCard'))}</span></button>`;
   for (let k = 1; k <= opened; k++) {
     const level = k * GIFT.everyLevels;
@@ -3815,13 +3867,16 @@ function albumSheet(opened, photoUrls) {
     const thumb = photoUrls[k - 1] ? `<img src="${photoUrls[k - 1]}" alt="">` : '<span class="thumb">💝</span>';
     items += `<button class="album-item" data-action="show" data-k="${k}">${thumb}<span><b>${esc(t('giftN', { n: k }))}</b><br>${esc(msg)}</span></button>`;
   }
-  const next = (opened + 1) * GIFT.everyLevels;
-  const hasMore = opened < Math.max(GIFT.messages.length, photoUrls.length);
+  if (waiting) {
+    items += `<button class="album-item waiting" data-action="unwrap"><span class="thumb wiggle-thumb">🎁</span><span><b>${esc(t('giftN', { n: opened + 1 }))}</b><br>${esc(t('tapToOpen'))}</span></button>`;
+  }
+  const next = (opened + waiting + 1) * GIFT.everyLevels;
+  const hasMore = opened + waiting < Math.max(GIFT.messages.length, photoUrls.length);
   return `
     <h2>${esc(t('gifts'))}</h2>
     <div class="album">${items}</div>
-    ${hasMore ? `<p class="note">${esc(opened ? t('nextGift', { n: next }) : t('noGifts', { n: next }))}</p>` : ''}
-    <button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
+    ${hasMore ? `<p class="note">${esc(opened + waiting ? t('nextGift', { n: next }) : t('noGifts', { n: next }))}</p>` : ''}
+    <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
 }
 
 // ===== game.js =====
@@ -3842,6 +3897,7 @@ const Play = {
   selected: -1,
   drag: null,
   hint: null,
+  hintPosition: '',
   history: [],
   busy: false,
   state: 'idle',
@@ -3963,6 +4019,7 @@ function refreshTexts() {
   $('#btn-home').setAttribute('aria-label', t('home'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
+  $('#rotate-text').textContent = t('rotate');
   renderHome();
   updateHud();
 }
@@ -3985,7 +4042,7 @@ function renderHome() {
     b.innerHTML = `<span class="dock-ico glass">${icon}${badge ? `<b class="dock-badge">${badge}</b>` : ''}</span><small>${esc(label)}</small>`;
     b.setAttribute('aria-label', label);
   };
-  dock('#btn-gifts', ICONS.gift, t('gifts'), s.giftsOpened || '');
+  dock('#btn-gifts', ICONS.gift, t('gifts'), giftsWaiting(s, App.photoCount) || '');
   dock('#btn-levels', ICONS.levels, t('levels'), stars ? '★ ' + stars : '');
   dock('#btn-stats', ICONS.stats, t('stats'), '');
   dock('#btn-settings', ICONS.settings, t('settings'), '');
@@ -4167,7 +4224,7 @@ function tickPlayClock() {
 }
 
 function openStats() {
-  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats' });
+  Modal.open(statsSheet(App.save), { close: () => Modal.close() }, { dismissable: true, kind: 'stats', cls: 'foot-sheet' });
 }
 
 // ---------- level overview ----------
@@ -4184,7 +4241,7 @@ function openLevels() {
       }
       playLevel(n);
     },
-  }, { dismissable: true, kind: 'levels', cls: 'levels-sheet' });
+  }, { dismissable: true, kind: 'levels', cls: 'foot-sheet' });
   // Centre the level to play next. Only the sheet scrolls (scrollIntoView would also move the page).
   requestAnimationFrame(() => {
     const sheet = $('#sheet');
@@ -4249,6 +4306,7 @@ function dealIn(initial) {
 
 function place(slot, cell, from) {
   const g = Play.g;
+  if (Play.busy) fastForward();
   if (Play.busy || Play.state !== 'play' || !g.tray[slot] || !g.stacks[cell] || !isFree(g.stacks, g.blocks, cell)) return false;
   Play.history.push(snapshot());
   if (Play.history.length > 50) Play.history.shift();
@@ -4329,6 +4387,7 @@ function onWin() {
   const level = Play.g.level;
   const stars = starsFor(Play.g.moves, Play.g.targets);
   Play.state = 'won';
+  dropDrag();
   s.stars = s.stars || {};
   s.stars[level] = Math.max(s.stars[level] || 0, stars);
   s.stats.wins++;
@@ -4339,8 +4398,7 @@ function onWin() {
   delete s.attempts[level];
   if (level === 1) s.tutorialDone = true;
   Play.tut = null;
-  const k = giftForLevel(level, App.photoCount);
-  const giftDue = k > s.giftsOpened ? k : 0;
+  const giftDue = giftsWaiting(s, App.photoCount) ? s.giftsOpened + 1 : 0;
   writeSave(s);
   Sound.win();
   Haptics.heavy();
@@ -4359,6 +4417,7 @@ function onWin() {
 
 function onFull() {
   Play.state = 'full';
+  dropDrag();
   saveNow();
   Sound.full();
   Haptics.medium();
@@ -4373,7 +4432,7 @@ function onFull() {
 
 function doUndo() {
   if (Play.busy) fastForward();
-  if (Play.busy || !Play.g) return;
+  if (Play.busy || !Play.g || (Play.state !== 'play' && Play.state !== 'full')) return;
   const g = Play.g;
   if (g.undos <= 0) {
     toast(t('noUndosLeft'));
@@ -4395,6 +4454,7 @@ function doUndo() {
   Play.state = 'play';
   Play.selected = -1;
   Play.hint = null;
+  hideTouchDot(); // it would go on pointing at the move from before
   Play.display = makeDisplay(g);
   Sound.undo();
   Haptics.light();
@@ -4406,18 +4466,23 @@ function doUndo() {
 function doHint() {
   if (Play.busy) fastForward();
   if (Play.busy || Play.state !== 'play') return;
-  if (Play.g.hints <= 0) {
-    toast(t('noHintsLeft'));
-    return;
-  }
   const m = bestMove(Play.g);
   if (!m) return;
-  Play.g.hints--;
-  updateHud();
-  saveNow();
+  // the same position shows the same hint again for free
+  const position = [Play.g.level, Play.g.attempt, Play.g.moves, Play.g.undos, Play.g.rng.state].join('|');
+  if (Play.hintPosition !== position) {
+    if (Play.g.hints <= 0) {
+      toast(t('noHintsLeft'));
+      return;
+    }
+    Play.hintPosition = position;
+    Play.g.hints--;
+    updateHud();
+    saveNow();
+  }
   Play.selected = -1;
   Play.hint = { slot: m.slot, cell: m.cell, t0: performance.now() };
-  showTouchDot(m.slot, m.cell, 3900);
+  showTouchDot(m.slot, m.cell, 5700);
   View.dirty = true;
 }
 
@@ -4430,7 +4495,16 @@ function startTutorial() {
 
 // ---------- touch input ----------
 
-// Finishes running animations at once, so the next stack can be grabbed right away.
+const HINT_MS = 30000; // a hint stays lit until a stack is placed, at most this long
+
+// Fingers on the screen. A second finger (a resting thumb or palm) never takes over a drag.
+const Fingers = new Set();
+
+function forgetFinger(e) {
+  Fingers.delete(e.pointerId);
+}
+
+// Finishes running animations at once: when a stack is placed, or for undo and hint.
 function fastForward() {
   if (!Play.busy) return;
   fxFlush();
@@ -4441,17 +4515,18 @@ function fastForward() {
 
 function onPointerDown(e) {
   Sound.unlock();
+  if (e.isPrimary) Fingers.clear(); // a new touch: earlier fingers are gone, even if their end got lost
+  Fingers.add(e.pointerId);
   if (App.screen !== 'game' || Play.state !== 'play' || Modal.isOpen()) return;
+  if (Play.drag && Fingers.has(Play.drag.id)) return;
   const x = e.clientX;
   const y = e.clientY;
-  if (Play.hint) {
-    Play.hint = null;
-    hideTouchDot();
-  }
+  if (Play.hint) hideTouchDot(); // the marked field stays lit until the stack is placed
   showBanner('');
-  if (Play.busy) fastForward();
-  if (Play.busy || Play.state !== 'play') return;
   const slot = hitSlot(x, y);
+  // new stacks that are not on screen yet: finish the last move first
+  if (Play.busy && slot >= 0 && Play.g.tray[slot] && !Play.display.tray[slot]) fastForward();
+  if (Play.state !== 'play') return;
   if (slot >= 0 && Play.display.tray[slot]) {
     Play.display.deals[slot] = null; // grabbing a stack that is still sliding in is fine
     Play.drag = { slot, x, y, x0: x, y0: y, moved: false, target: -1, id: e.pointerId, touch: e.pointerType === 'touch' };
@@ -4501,13 +4576,9 @@ function onPointerUp(e) {
   if (!d || e.pointerId !== d.id) return;
   Play.drag = null;
   if (d.moved) {
-    if (d.target >= 0) {
-      place(d.slot, d.target, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
-    } else {
-      // glide back to the tray
-      const p = View.L.slots[d.slot];
-      const from = d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy };
-      Play.display.deals[d.slot] = { t0: performance.now(), dur: 260, dx: from.x - p.x, dy: from.y - p.y, back: true };
+    const from = d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy };
+    if (d.target < 0 || !place(d.slot, d.target, from)) {
+      glideBack(d, from);
       Sound.tap();
     }
   } else {
@@ -4518,11 +4589,23 @@ function onPointerUp(e) {
   View.dirty = true;
 }
 
+function glideBack(d, from) {
+  const p = View.L.slots[d.slot];
+  Play.display.deals[d.slot] = { t0: performance.now(), dur: 260, dx: from.x - p.x, dy: from.y - p.y, back: true };
+  View.dirty = true;
+}
+
+// The stack in hand goes back to the tray (interrupted touch, or the level just ended).
+function dropDrag() {
+  const d = Play.drag;
+  if (!d) return;
+  Play.drag = null;
+  if (d.moved) glideBack(d, d.vx === undefined ? dragBase(d) : { x: d.vx, y: d.vy });
+  View.dirty = true;
+}
+
 function onPointerCancel(e) {
-  if (Play.drag && e.pointerId === Play.drag.id) {
-    Play.drag = null;
-    View.dirty = true;
-  }
+  if (Play.drag && e.pointerId === Play.drag.id) dropDrag();
 }
 
 // ---------- sheets ----------
@@ -4556,7 +4639,7 @@ function openGift(k, level, fromWin) {
         writeSave(App.save);
         setTimeout(() => {
           const buttons = fromWin
-            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(t('home'))}</button>`
+            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(homeLabel(App.theme))}</button>`
             : `<button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
           $('#sheet').innerHTML = giftOpenHtml(msg, url) + buttons;
           renderHome();
@@ -4572,16 +4655,18 @@ function openGift(k, level, fromWin) {
 function openAlbum() {
   Photos.list().then((photos) => {
     const opened = App.save.giftsOpened;
+    const waiting = giftsWaiting(App.save, photos.length);
     const urls = photos.map((p, i) => (i < opened ? Modal.url(p.blob) : ''));
-    const show = () => Modal.open(albumSheet(opened, urls), {
+    const show = () => Modal.open(albumSheet(opened, waiting, urls), {
       close: () => Modal.close(),
+      unwrap: () => openGift(opened + 1, App.save.level - 1, false),
       greeting: () => showGreeting(show),
       show: (b) => {
         const k = Number(b.dataset.k);
         Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1]) +
           `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`, { back: show }, { kind: 'gift' });
       },
-    }, { dismissable: true, kind: 'album' });
+    }, { dismissable: true, kind: 'album', cls: 'foot-sheet' });
     show();
   });
 }
@@ -4592,7 +4677,7 @@ function confirmThen(question, yes, no) {
 
 function openSettings() {
   const s = App.save.settings;
-  const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings' });
+  const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings', cls: 'foot-sheet' });
   const handlers = {
     close: () => Modal.close(),
     sound: (b) => {
@@ -4657,7 +4742,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (App.screen !== 'game' || !Play.g || !View.L) return;
   fxUpdate(now);
-  if (Play.hint && now - Play.hint.t0 >= 4000) {
+  if (Play.hint && !Play.drag && now - Play.hint.t0 >= HINT_MS) {
     Play.hint = null;
     View.dirty = true;
   }
@@ -4666,7 +4751,8 @@ function frame(now) {
     d.drops.some(Boolean) || d.deals.some(Boolean);
   if (moving || View.dirty) {
     renderFrame(Play, now);
-    View.dirty = false;
+    // one more frame after the last effect ends, or its last trace ("+10") stays on the board
+    View.dirty = !!moving;
   }
 }
 
@@ -4688,6 +4774,8 @@ function bindUi() {
   tap('#btn-levels', openLevels);
   tap('#btn-stats', openStats);
   document.addEventListener('pointerdown', noteInput, true);
+  document.addEventListener('pointerup', forgetFinger, true);
+  document.addEventListener('pointercancel', forgetFinger, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
   const c = View.canvas;
