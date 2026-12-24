@@ -9,7 +9,7 @@ function defaultSave() {
     attempts: {},
     settings: { sound: true, haptics: true, theme: null, lang: 'auto' },
     tutorialDone: false,
-    greeted: false,
+    greeted: false, // true from the first stack on: until then the greeting card comes at every start
     giftsOpened: 0,
     newFlower: false,
     // playMs counts only time on the board with the screen on and a touch in the last 2 minutes
@@ -32,6 +32,7 @@ function loadSave() {
   merged.settings = Object.assign(defaultSave().settings, data.settings || {});
   merged.stats = Object.assign(defaultSave().stats, data.stats || {});
   merged.attempts = data.attempts || {};
+  merged.level = Math.max(1, Math.floor(Number(data.level)) || 1);
   return merged;
 }
 
@@ -56,24 +57,48 @@ const Photos = (() => {
   const DB_NAME = 'hexa-bloom';
   const STORE = 'photos';
   let dbPromise = null;
+  let worked = false; // the storage has answered since the app started
+  let lost = false; // it worked before and does not come back
 
   function open() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
+    const mine = new Promise((resolve, reject) => {
       if (!window.indexedDB) {
         reject(new Error('IndexedDB not available'));
         return;
       }
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        req.result.onclose = () => forget(mine);
+        resolve(req.result);
+      };
       req.onerror = () => reject(req.error);
     });
-    dbPromise.catch(() => { dbPromise = null; });
-    return dbPromise;
+    dbPromise = mine;
+    mine.catch(() => forget(mine));
+    return mine;
   }
 
-  function run(mode, work) {
+  function forget(connection) {
+    if (dbPromise === connection) dbPromise = null;
+  }
+
+  // An iPhone can cut the storage connection of an app that was in the background for hours
+  // (https://bugs.webkit.org/show_bug.cgi?id=277615): connect again and repeat the step once.
+  function run(mode, work, ms) {
+    return within(ms, attempt(mode, work).catch(() => {
+      dbPromise = null;
+      return attempt(mode, work);
+    }));
+  }
+
+  // No answer within `ms` counts as an error, so a present never waits for its photo for ever.
+  function within(ms, promise) {
+    return Promise.race([promise, new Promise((ok, no) => { setTimeout(() => no(new Error('no answer')), ms); })]);
+  }
+
+  function attempt(mode, work) {
     return open().then((db) => new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       const store = tx.objectStore(STORE);
@@ -89,15 +114,23 @@ const Photos = (() => {
     return run('readonly', (store, set) => {
       const req = store.getAll();
       req.onsuccess = () => set((req.result || []).sort((a, b) => a.id - b.id));
-    }).catch(() => []);
+    }, 3000).then((photos) => {
+      worked = true;
+      lost = false;
+      return photos;
+    }).catch(() => {
+      dbPromise = null;
+      lost = worked;
+      return [];
+    });
   }
 
   function add(blob) {
-    return run('readwrite', (store) => { store.add({ blob, added: Date.now() }); });
+    return run('readwrite', (store) => { store.add({ blob, added: Date.now() }); }, 10000);
   }
 
   function clear() {
-    return run('readwrite', (store) => { store.clear(); });
+    return run('readwrite', (store) => { store.clear(); }, 10000);
   }
 
   // Shrinks a picked photo to at most 1400 px on its long side (about 200-400 KB).
@@ -122,5 +155,5 @@ const Photos = (() => {
     });
   }
 
-  return { list, add, clear, shrink };
+  return { list, add, clear, shrink, get lost() { return lost; } };
 })();

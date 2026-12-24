@@ -15,7 +15,7 @@ function bindUi() {
   tap('#btn-levels', openLevels);
   tap('#btn-stats', openStats);
   document.addEventListener('pointerdown', noteInput, true);
-  document.addEventListener('pointerup', forgetFinger, true);
+  document.addEventListener('pointerup', onFingerUp, true);
   document.addEventListener('pointercancel', forgetFinger, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
@@ -48,9 +48,10 @@ function registerServiceWorker() {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (Modal.kind === 'settings') openSettings(); // now it says "ready offline"
     // A new version took over. Reload on the home screen; mid-level, wait until she goes home.
     if (!hadController) return;
-    if (App.screen === 'home' && !Modal.isOpen()) location.reload();
+    if (App.screen === 'home' && (!Modal.isOpen() || Modal.kind === 'greeting')) reloadPage();
     else App.reloadPending = true;
   });
 }
@@ -76,10 +77,14 @@ function boot() {
   setInterval(tickPlayClock, 1000);
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
-  document.addEventListener('visibilitychange', () => { if (document.hidden && App.save) saveNow(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveNow();
+    else greetIfNew();
+  });
   askPersistentStorage();
   registerServiceWorker();
-  if (GIFT.enabled && !App.save.greeted) setTimeout(() => showGreeting(), 500);
+  App.greetingRead = readBeforeReload();
+  if (!App.greetingRead) greetIfNew();
 
   // Hooks for the automated tests (tests/*.py) and for the balance report.
   window.HB = {

@@ -20,11 +20,14 @@
 :root {
   --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --bg: #FFF7EC;
+  --bg-end: #FFF7EC;
   --text: #3B3355;
   --text-soft: #7A7194;
   --glass: rgba(255,255,255,0.62);
   --glass-border: rgba(255,255,255,0.9);
   --glass-shadow: 0 8px 22px rgba(80,60,120,0.12);
+  --panel: rgba(255,255,255,0.97);
+  --status: none;
   --accent: #7B61FF;
   --accent-2: #FF7DB0;
   --accent-text: #FFFFFF;
@@ -46,10 +49,15 @@ html, body {
   overscroll-behavior: none;
 }
 
+/* The lower end of the background: since iOS 26.3 a home-screen app can end above the bottom of
+   the screen (https://bugs.webkit.org/show_bug.cgi?id=313800); the strip should not be white. */
+html { background: var(--bg-end); }
+
 body {
   position: fixed;
   inset: 0;
   background: var(--bg);
+  background-color: var(--bg-end);
   color: var(--text);
   font-family: var(--font);
   -webkit-user-select: none;
@@ -74,6 +82,14 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #ambient { pointer-events: none; z-index: 0; }
 #board { z-index: 1; touch-action: none; }
 
+/* Over a home-screen app the iPhone writes clock and battery in white, also on a light page */
+.status-shade {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 2;
+  height: calc(env(safe-area-inset-top) + 4px);
+  background: var(--status);
+  pointer-events: none;
+}
+
 [hidden] { display: none !important; }
 
 /* ---------- glass controls ---------- */
@@ -90,7 +106,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   border-radius: 26px;
   color: var(--text);
   display: grid; place-items: center;
-  padding: 0;
+  padding: 0; flex: none;
   transition: transform .15s var(--ease), opacity .2s;
 }
 .round-btn:active { transform: scale(.92); }
@@ -166,6 +182,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   padding: 12px 22px 13px;
   border-radius: 24px;
   text-align: center;
+  background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none;
   opacity: 0; transform: translateY(-8px) scale(.96);
   transition: opacity .3s, transform .35s var(--ease);
   pointer-events: none;
@@ -186,6 +203,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   padding: 11px 18px;
   border-radius: 20px;
   font-weight: 800; font-size: 17px; text-align: center;
+  background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none;
   opacity: 0;
   transition: opacity .3s, transform .3s var(--ease);
   pointer-events: none;
@@ -197,7 +215,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   width: 44px; height: 44px; margin: -22px 0 0 -22px;
   border-radius: 50%;
   background: rgba(255,255,255,.92);
-  box-shadow: 0 0 0 6px rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.25);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 9px rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.25);
   pointer-events: none;
   opacity: 0;
 }
@@ -375,6 +393,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   background: linear-gradient(to bottom, rgba(0,0,0,0), var(--card) 34%);
 }
 .sheet-foot .btn { margin-top: 0; }
+.sheet-foot .btn + .btn { margin-top: 10px; }
 
 /* ---------- stats ---------- */
 .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 4px; }
@@ -468,11 +487,13 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @keyframes fadeout { to { opacity: 0; transform: scale(.9); } }
 .gift-content { animation: reveal .6s var(--ease) both; }
 @keyframes reveal { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+/* the whole photo, never cut: faces are often near an edge */
 .gift-photo {
-  display: block; width: 100%; max-height: 52vh; object-fit: cover;
-  border-radius: 22px; margin: 4px 0 12px;
+  display: block; width: auto; height: auto; max-width: 100%; max-height: 50vh;
+  border-radius: 18px; margin: 4px auto 12px;
   box-shadow: 0 10px 26px rgba(0,0,0,.18);
 }
+.gift-msg, .greeting-text { white-space: pre-line; }
 .gift-msg { font-size: 22px !important; line-height: 1.4 !important; color: var(--card-text) !important; font-weight: 700; }
 .gift-sign { font-size: 19px !important; font-style: italic; }
 .album { display: flex; flex-direction: column; gap: 12px; text-align: left; }
@@ -491,18 +512,48 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .album-item.waiting { background: rgba(244,196,48,.24); }
 .wiggle-thumb { animation: wiggle 1.6s ease-in-out infinite; }
 .greeting-card { padding-top: 34px; }
+.install-note {
+  margin: 14px 0 4px; padding: 12px 14px; border-radius: 18px;
+  background: rgba(244,196,48,.24); color: var(--card-text);
+  font-size: 16px; line-height: 1.38; text-align: left;
+}
+.version {
+  display: block; width: 100%; margin: 14px 0 0; padding: 8px 0;
+  background: none; border: 0; color: var(--card-soft); font-size: 14px; font-weight: 700;
+}
 .greeting-card .sign { margin-top: 14px; font-size: 21px; font-style: italic; color: var(--card-text); }
 
 .toast {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 28px); z-index: 30;
-  transform: translate(-50%, 20px);
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px); z-index: 30;
+  width: max-content; max-width: calc(100% - 40px); margin: 0 auto;
+  transform: translateY(20px);
   padding: 14px 22px; border-radius: 22px;
-  background: rgba(20, 18, 40, .88); color: #fff;
-  font-weight: 800; font-size: 17px;
+  background: rgba(20, 18, 40, .92); color: #fff;
+  font-weight: 800; font-size: 17px; text-align: center;
   opacity: 0; transition: opacity .25s, transform .3s var(--ease);
   pointer-events: none;
 }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.show { opacity: 1; transform: none; }
+
+/* short screens: iPhones with a 4.7 inch screen and enlarged display, small phones in Safari */
+@media (max-height: 640px) {
+  .home { gap: 10px; padding-top: calc(env(safe-area-inset-top) + 12px); padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
+  .brand .logo { width: 58px; height: 58px; }
+  .brand h1 { margin-top: 2px; font-size: 33px; }
+  .art-card { width: min(100%, 46vh); padding: 9px 9px 7px; }
+  #art-caption { margin: 6px 0 1px; font-size: 16px; }
+  .play-btn { height: 68px; font-size: 25px; }
+}
+/* narrow screens: enlarged display */
+@media (max-width: 350px) {
+  .hud { padding-left: 12px; padding-right: 12px; }
+  .hud-row, .hud-right { gap: 8px; }
+  .level-pill { padding: 0 12px; font-size: 18px; }
+  .stats-grid { grid-template-columns: 1fr; }
+  .stat .l { grid-column: 2; }
+  .seg button { font-size: 15px; }
+  .dock-btn small { font-size: 13px; }
+}
 
 /* iPhones ignore the portrait setting of the manifest, so a turned phone gets a note */
 .rotate { display: none; }
@@ -525,6 +576,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 <div id="safe-probe"></div>
 <canvas id="ambient" aria-hidden="true"></canvas>
 <canvas id="board" aria-label="Game board"></canvas>
+<div class="status-shade"></div>
 
 <header id="hud" class="hud" hidden>
   <div class="hud-row">
@@ -572,7 +624,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 <script>
 (function () {
 "use strict";
-window.HB_BUILD = {"version": "2.0.1", "artifact": false};
+window.HB_BUILD = {"version": "2.0.2", "artifact": false};
 // ===== i18n.js =====
 // Text in English and German. The language follows the phone unless set in Settings.
 
@@ -584,14 +636,12 @@ const STRINGS = {
     levelDone: 'Level {n} complete',
     flowerPlanted: 'A new flower grows in your garden',
     next: 'Next level',
-    home: 'Home',
-    toTree: 'To the tree',
-    toGarden: 'To the garden',
+    menu: 'Menu',
     rotate: 'Please turn your phone upright',
     full: 'The board is full',
     fullSub: 'Undo a move, or start the level again.',
     undo: 'Undo',
-    retry: 'Try again',
+    retry: 'Restart level',
     hint: 'Hint',
     tut1: 'Drag a stack onto the board',
     tut2: 'Same colours slide together',
@@ -608,7 +658,7 @@ const STRINGS = {
     auto: 'Phone',
     close: 'Close',
     restart: 'Restart level',
-    restartQ: 'Start this level again?',
+    restartQ: 'Start level {n} again?',
     yes: 'Yes',
     no: 'No',
     looks: { christmas: 'Christmas', meadow: 'Meadow', dusk: 'Dusk', paper: 'Paper' },
@@ -624,11 +674,15 @@ const STRINGS = {
     letsGo: "Let's play",
     photos: 'Photos for the gifts',
     photosCount: '{n} photos on this phone',
+    photosOne: '1 photo on this phone',
     photosNone: 'No photos yet',
     addPhotos: 'Add photos',
     removePhotos: 'Remove photos',
     removePhotosQ: 'Remove all photos from this phone?',
     photosAdded: '{n} photos added',
+    photosAddedOne: 'Photo added',
+    photosAddedSome: '{n} of {m} photos added',
+    photosSaving: 'Saving photo {n} of {m} …',
     photosNote: 'Photos stay on this phone. Each gift shows the next photo.',
     photoError: 'A photo could not be added',
     treeEmpty: 'Finish a level to hang your first ornament',
@@ -643,7 +697,7 @@ const STRINGS = {
     statsTitle: 'Your stats',
     starsOf: '{n} of {m} stars',
     lockedLevel: 'Finish level {n} first',
-    discardQ: 'Your started level {n} will be lost. Play this one?',
+    discardQ: 'Your started level {n} will be lost. Play level {m} anyway?',
     minutes: '{n} min',
     hoursMinutes: '{h} h {m} min',
     statTime: 'Time played',
@@ -675,26 +729,30 @@ const STRINGS = {
     movesDone: '{n} moves',
     starsHow: 'Fewer moves, more stars',
     stars: 'Stars',
+    installTitle: 'First onto the Home Screen',
+    installText: 'Tap “Share”, then “Add to Home Screen”. From then on open the game only with its icon, or your progress and photos get lost.',
+    version: 'Version {v}',
+    offlineReady: 'ready offline',
+    offlineNot: 'not ready offline yet',
+    resetQ: 'Start all over? Levels, stars and stats are deleted, the photos stay.',
   },
   de: {
     play: 'Spielen',
     level: 'Level',
     praise: ['Wunderbar!', 'Großartig!', 'Herrlich!', 'Gut gemacht!', 'Prima!'],
     levelDone: 'Level {n} geschafft',
-    flowerPlanted: 'Eine neue Blume wächst in deinem Garten',
+    flowerPlanted: 'Eine neue Blume im Garten',
     next: 'Nächstes Level',
-    home: 'Startseite',
-    toTree: 'Zum Baum',
-    toGarden: 'Zum Garten',
+    menu: 'Menü',
     rotate: 'Bitte halte dein Handy hochkant',
     full: 'Das Feld ist voll',
     fullSub: 'Nimm einen Zug zurück oder starte das Level neu.',
     undo: 'Zug zurücknehmen',
-    retry: 'Nochmal',
+    retry: 'Level neu starten',
     hint: 'Tipp',
     tut1: 'Ziehe einen Stapel auf das Feld',
     tut2: 'Gleiche Farben wandern zusammen',
-    tut3: 'Zehn gleiche Farben verschwinden',
+    tut3: 'Zehn gleiche Plättchen verschwinden',
     tut4: 'Räume {n} Plättchen ab, dann ist das Level geschafft',
     gardenEmpty: 'Schaffe ein Level, dann wächst deine erste Blume',
     gardenOne: '1 Blume in deinem Garten',
@@ -707,7 +765,7 @@ const STRINGS = {
     auto: 'Wie Handy',
     close: 'Schließen',
     restart: 'Level neu starten',
-    restartQ: 'Dieses Level neu starten?',
+    restartQ: 'Level {n} neu starten?',
     yes: 'Ja',
     no: 'Nein',
     looks: { christmas: 'Weihnachten', meadow: 'Wiese', dusk: 'Abend', paper: 'Papier' },
@@ -723,17 +781,21 @@ const STRINGS = {
     letsGo: 'Los geht\'s',
     photos: 'Fotos für die Geschenke',
     photosCount: '{n} Fotos auf diesem Handy',
+    photosOne: '1 Foto auf diesem Handy',
     photosNone: 'Noch keine Fotos',
     addPhotos: 'Fotos hinzufügen',
     removePhotos: 'Fotos entfernen',
     removePhotosQ: 'Alle Fotos von diesem Handy entfernen?',
     photosAdded: '{n} Fotos hinzugefügt',
+    photosAddedOne: 'Foto hinzugefügt',
+    photosAddedSome: '{n} von {m} Fotos hinzugefügt',
+    photosSaving: 'Foto {n} von {m} wird gespeichert …',
     photosNote: 'Die Fotos bleiben auf diesem Handy. Jedes Geschenk zeigt das nächste Foto.',
     photoError: 'Ein Foto konnte nicht hinzugefügt werden',
     treeEmpty: 'Schaffe ein Level, dann hängt die erste Kugel am Baum',
     treeOne: '1 Kugel am Baum',
     treeMany: '{n} Kugeln am Baum',
-    ornamentAdded: 'Eine neue Kugel für deinen Baum',
+    ornamentAdded: 'Eine neue Kugel am Baum',
     noUndo: 'Nichts zum Zurücknehmen',
     continue: 'Weiter',
     levels: 'Level',
@@ -742,7 +804,7 @@ const STRINGS = {
     statsTitle: 'Deine Statistik',
     starsOf: '{n} von {m} Sternen',
     lockedLevel: 'Schaffe zuerst Level {n}',
-    discardQ: 'Dein angefangenes Level {n} geht dabei verloren. Trotzdem spielen?',
+    discardQ: 'Dein angefangenes Level {n} geht dabei verloren. Trotzdem Level {m} spielen?',
     minutes: '{n} Min.',
     hoursMinutes: '{h} Std. {m} Min.',
     statTime: 'Spielzeit',
@@ -774,6 +836,12 @@ const STRINGS = {
     movesDone: '{n} Züge',
     starsHow: 'Weniger Züge, mehr Sterne',
     stars: 'Sterne',
+    installTitle: 'Erst auf den Home-Bildschirm',
+    installText: 'Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“. Öffne das Spiel danach nur über das Symbol, sonst gehen Fortschritt und Fotos verloren.',
+    version: 'Version {v}',
+    offlineReady: 'offline bereit',
+    offlineNot: 'noch nicht offline bereit',
+    resetQ: 'Ganz von vorn beginnen? Level, Sterne und Statistik werden gelöscht, die Fotos bleiben.',
   },
 };
 
@@ -1455,7 +1523,7 @@ function defaultSave() {
     attempts: {},
     settings: { sound: true, haptics: true, theme: null, lang: 'auto' },
     tutorialDone: false,
-    greeted: false,
+    greeted: false, // true from the first stack on: until then the greeting card comes at every start
     giftsOpened: 0,
     newFlower: false,
     // playMs counts only time on the board with the screen on and a touch in the last 2 minutes
@@ -1478,6 +1546,7 @@ function loadSave() {
   merged.settings = Object.assign(defaultSave().settings, data.settings || {});
   merged.stats = Object.assign(defaultSave().stats, data.stats || {});
   merged.attempts = data.attempts || {};
+  merged.level = Math.max(1, Math.floor(Number(data.level)) || 1);
   return merged;
 }
 
@@ -1502,24 +1571,48 @@ const Photos = (() => {
   const DB_NAME = 'hexa-bloom';
   const STORE = 'photos';
   let dbPromise = null;
+  let worked = false; // the storage has answered since the app started
+  let lost = false; // it worked before and does not come back
 
   function open() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
+    const mine = new Promise((resolve, reject) => {
       if (!window.indexedDB) {
         reject(new Error('IndexedDB not available'));
         return;
       }
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        req.result.onclose = () => forget(mine);
+        resolve(req.result);
+      };
       req.onerror = () => reject(req.error);
     });
-    dbPromise.catch(() => { dbPromise = null; });
-    return dbPromise;
+    dbPromise = mine;
+    mine.catch(() => forget(mine));
+    return mine;
   }
 
-  function run(mode, work) {
+  function forget(connection) {
+    if (dbPromise === connection) dbPromise = null;
+  }
+
+  // An iPhone can cut the storage connection of an app that was in the background for hours
+  // (https://bugs.webkit.org/show_bug.cgi?id=277615): connect again and repeat the step once.
+  function run(mode, work, ms) {
+    return within(ms, attempt(mode, work).catch(() => {
+      dbPromise = null;
+      return attempt(mode, work);
+    }));
+  }
+
+  // No answer within `ms` counts as an error, so a present never waits for its photo for ever.
+  function within(ms, promise) {
+    return Promise.race([promise, new Promise((ok, no) => { setTimeout(() => no(new Error('no answer')), ms); })]);
+  }
+
+  function attempt(mode, work) {
     return open().then((db) => new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
       const store = tx.objectStore(STORE);
@@ -1535,15 +1628,23 @@ const Photos = (() => {
     return run('readonly', (store, set) => {
       const req = store.getAll();
       req.onsuccess = () => set((req.result || []).sort((a, b) => a.id - b.id));
-    }).catch(() => []);
+    }, 3000).then((photos) => {
+      worked = true;
+      lost = false;
+      return photos;
+    }).catch(() => {
+      dbPromise = null;
+      lost = worked;
+      return [];
+    });
   }
 
   function add(blob) {
-    return run('readwrite', (store) => { store.add({ blob, added: Date.now() }); });
+    return run('readwrite', (store) => { store.add({ blob, added: Date.now() }); }, 10000);
   }
 
   function clear() {
-    return run('readwrite', (store) => { store.clear(); });
+    return run('readwrite', (store) => { store.clear(); }, 10000);
   }
 
   // Shrinks a picked photo to at most 1400 px on its long side (about 200-400 KB).
@@ -1568,7 +1669,7 @@ const Photos = (() => {
     });
   }
 
-  return { list, add, clear, shrink };
+  return { list, add, clear, shrink, get lost() { return lost; } };
 })();
 
 // ===== audio.js =====
@@ -1719,11 +1820,14 @@ const THEMES = {
     ambient: 'snow',
     css: {
       '--bg': 'linear-gradient(180deg, #0D203D 0%, #15315A 55%, #1C4467 100%)',
+      '--bg-end': '#1C4467',
       '--text': '#FFFFFF',
       '--text-soft': '#C6D6EE',
       '--glass': 'rgba(255,255,255,0.13)',
       '--glass-border': 'rgba(255,255,255,0.24)',
       '--glass-shadow': '0 8px 24px rgba(0,0,0,0.28)',
+      '--panel': 'rgba(17,40,74,0.96)', // cards on top of the board: text over tiles needs a solid ground
+      '--status': 'none',
       '--accent': '#E63946',
       '--accent-2': '#F4C430',
       '--accent-text': '#FFFFFF',
@@ -1758,11 +1862,14 @@ const THEMES = {
     ambient: 'none',
     css: {
       '--bg': 'radial-gradient(120% 60% at 15% 8%, #FFE9D6 0%, rgba(255,233,214,0) 60%), radial-gradient(110% 55% at 95% 95%, #DCEBFF 0%, rgba(220,235,255,0) 60%), linear-gradient(180deg, #FFF7EC 0%, #F8EEF6 55%, #EEF3F8 100%)',
+      '--bg-end': '#EEF3F8',
       '--text': '#3B3355',
       '--text-soft': '#655C80',
       '--glass': 'rgba(255,255,255,0.62)',
       '--glass-border': 'rgba(255,255,255,0.9)',
       '--glass-shadow': '0 8px 22px rgba(80,60,120,0.12)',
+      '--panel': 'rgba(255,255,255,0.97)',
+      '--status': 'linear-gradient(180deg, rgba(59,51,85,0.62) 0%, rgba(59,51,85,0.5) 62%, rgba(59,51,85,0) 100%)', // iPhones write clock and battery in white
       '--accent': '#7B61FF',
       '--accent-2': '#FF7DB0',
       '--accent-text': '#FFFFFF',
@@ -1796,11 +1903,14 @@ const THEMES = {
     ambient: 'fireflies',
     css: {
       '--bg': 'radial-gradient(90% 50% at 80% 10%, rgba(140,90,220,0.35) 0%, rgba(140,90,220,0) 70%), linear-gradient(180deg, #1B1838 0%, #2A2152 55%, #1A2C4A 100%)',
+      '--bg-end': '#1A2C4A',
       '--text': '#F3F0FF',
       '--text-soft': '#B9B2D9',
       '--glass': 'rgba(255,255,255,0.10)',
       '--glass-border': 'rgba(255,255,255,0.18)',
       '--glass-shadow': '0 8px 24px rgba(0,0,0,0.3)',
+      '--panel': 'rgba(44,37,86,0.96)',
+      '--status': 'none',
       '--accent': '#A88BFF',
       '--accent-2': '#FF8AC9',
       '--accent-text': '#1B1838',
@@ -1834,11 +1944,14 @@ const THEMES = {
     ambient: 'none',
     css: {
       '--bg': 'linear-gradient(180deg, #F5F1E9 0%, #F1ECE2 100%)',
+      '--bg-end': '#F1ECE2',
       '--text': '#34312B',
       '--text-soft': '#6C665A',
       '--glass': 'rgba(255,255,255,0.92)',
       '--glass-border': '#E3DDD0',
       '--glass-shadow': '0 2px 8px rgba(60,50,30,0.08)',
+      '--panel': '#FFFFFF',
+      '--status': 'linear-gradient(180deg, rgba(52,49,43,0.62) 0%, rgba(52,49,43,0.5) 62%, rgba(52,49,43,0) 100%)',
       '--accent': '#D9604C',
       '--accent-2': '#E3B23C',
       '--accent-text': '#FFFFFF',
@@ -1912,27 +2025,27 @@ function tileShades(theme) {
 // ===== gift.js =====
 // ===== Personal content for the gift: Anjo edits this file, then runs build.py =====
 //
-// greeting*   shown once, the first time she opens the app (and later in the gift album)
+// greeting*   shown at every start until she places her first stack (and later in the gift album)
 // messages    one per gift; gift 1 opens after level `everyLevels`, gift 2 after twice that, ...
 //             {level} is replaced by the level she just finished.
 // Photos are NOT stored here (the website is public). Add them on her iPhone under
 // Settings -> Add photos; they stay on that phone and are shown in the gifts in order.
 //
-// DRAFT TEXTS: replace them with your own words before you give the app away.
+// The texts are Anjo's own (2026-12-24).
 
 const GIFT = {
   enabled: true,
   greetingTitle: 'Frohe Weihnachten, Mama!',
-  greetingText: 'Dieses kleine Spiel habe ich nur für dich gebaut. Es läuft ohne Internet, ohne Werbung und ohne Zeitdruck. Alle paar Level wartet ein kleines Geschenk auf dich.',
-  signature: 'Dein Anjo',
+  greetingText: 'Dieses Spiel ist eine Eigenkreation nur für dich! Im Gegensatz zu deinen anderen Spielen ohne Internet, Werbung oder Zeitdruck. Alle paar Level gibt es ein „Geschenk“ für dich.',
+  signature: 'Dein Anjo :)',
   everyLevels: 3,
   messages: [
-    'Danke für alles, was du für mich tust. Ich hab dich lieb!',
-    'Schon {level} Level geschafft. Du bist richtig gut darin!',
-    'Kleiner Tipp von mir: erst schauen, dann stapeln. 😉',
-    'Egal wo ich gerade bin, ich denke an dich.',
-    'Zeit für eine Pause? Ein Tee und noch ein Level. ☕',
-    'Frohe Weihnachten und ein wunderbares neues Jahr!',
+    'Frohe Weihnachten und ein paar entspannte Tage dir!',
+    'Es geht voran, 6 Level geschafft, jetzt wird es zunehmend schwieriger',
+    'Ich wünsche euch eine wunderschöne Reise über Silvester!',
+    'Ich bin echt froh, ein paar Wochen über Weihnachten bei euch zuhause zu sein, ich hab euch sehr vermisst und drück euch echt gerne',
+    'Du bist echt ein Profi in dem Spiel, viel Spaß noch!',
+    'Hab dich lieb, Mama, vielen Dank für alles, was du für mich tust, und deine immer verfügbare Unterstützung!',
   ],
 };
 
@@ -3534,12 +3647,12 @@ function showBanner(html, ms) {
 }
 
 let toastTimer = 0;
-function toast(text) {
+function toast(text, ms) {
   const el = $('#toast');
   el.textContent = text;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 2200);
 }
 
 let coachTimer = 0;
@@ -3654,7 +3767,8 @@ function starsRowHtml(stars, animate) {
     `<i class="${i <= stars ? 'on' : ''}" style="--d:${0.35 + (i - 1) * 0.26}s">${ICONS.star}</i>`).join('')}</div>`;
 }
 
-function winSheet(level, gift, theme, stars, moves) {
+// `isNew`: the level was won for the first time. Only then the tree or garden grows.
+function winSheet(level, gift, theme, stars, moves, isNew) {
   const praise = t('praise');
   const title = praise[(level - 1) % praise.length];
   const reward = theme.progress === 'tree' ? t('ornamentAdded') : t('flowerPlanted');
@@ -3663,13 +3777,9 @@ function winSheet(level, gift, theme, stars, moves) {
     <h2>${esc(title)}</h2>
     <p>${esc(t('levelDone', { n: level }))}${moves ? ' · ' + esc(t('movesDone', { n: moves })) : ''}</p>
     ${stars < 3 ? `<p class="small-note">${esc(t('starsHow'))}</p>` : ''}
-    <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
+    ${isNew ? `<div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>` : ''}
     ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
-    <button class="btn secondary" data-action="home">${esc(homeLabel(theme))}</button>`;
-}
-
-function homeLabel(theme) {
-  return t(theme.progress === 'tree' ? 'toTree' : 'toGarden');
+    <button class="btn secondary" data-action="home">${esc(t('menu'))}</button>`;
 }
 
 function fullSheet(canUndo, undosLeft) {
@@ -3725,9 +3835,21 @@ function greetingSheet() {
   return `
     <div class="big-emoji">🎄</div>
     <h2>${esc(GIFT.greetingTitle)}</h2>
-    <p>${esc(GIFT.greetingText)}</p>
+    <p class="greeting-text">${esc(GIFT.greetingText)}</p>
     <p class="sign">${esc(GIFT.signature)}</p>
-    <button class="btn primary" data-action="ok">${esc(t('letsGo'))}</button>`;
+    ${inBrowser() ? installNote() : ''}
+    <div class="sheet-foot"><button class="btn primary" data-action="ok">${esc(t('letsGo'))}</button></div>`;
+}
+
+// True in Safari and other iPhone browsers, false in the app on the home screen (only iPhones and
+// iPads know navigator.standalone). Safari deletes the data of a page that was not used for 7 days
+// (https://webkit.org/blog/10218/), and the installed app cannot see what was saved in the browser.
+function inBrowser() {
+  return navigator.standalone === false;
+}
+
+function installNote() {
+  return `<div class="install-note"><b>${esc(t('installTitle'))}</b><br>${esc(t('installText'))}</div>`;
 }
 
 function giftClosedSheet() {
@@ -3737,13 +3859,27 @@ function giftClosedSheet() {
     <p>${esc(t('tapToOpen'))}</p>`;
 }
 
-function giftOpenHtml(message, photoUrl) {
+function giftOpenHtml(message, photoUrl, buttons) {
   return `
     <div class="gift-content">
       ${photoUrl ? `<img class="gift-photo" src="${photoUrl}" alt="">` : '<div class="big-emoji">💝</div>'}
       ${message ? `<p class="gift-msg">${esc(message)}</p>` : ''}
       <p class="gift-sign">${esc(GIFT.signature)}</p>
-    </div>`;
+    </div>
+    <div class="sheet-foot">${buttons}</div>`;
+}
+
+// The photo gives way when the message and the buttons need the room: the message is what counts.
+function fitGiftPhoto() {
+  const sheet = $('#sheet');
+  const photo = sheet.querySelector('.gift-photo');
+  if (!photo) return;
+  const fit = () => {
+    const over = sheet.scrollHeight - sheet.clientHeight;
+    if (over > 0) photo.style.maxHeight = `${Math.round(Math.max(window.innerHeight * 0.24, photo.clientHeight - over))}px`;
+  };
+  if (photo.complete) fit();
+  else photo.addEventListener('load', fit, { once: true });
 }
 
 function totalStars(s) {
@@ -3840,14 +3976,25 @@ function settingsSheet(save, photoCount) {
     <h3>${esc(t('language'))}</h3>
     <div class="seg">${langBtn('auto', t('auto'))}${langBtn('de', 'Deutsch')}${langBtn('en', 'English')}</div>
     <h3>${esc(t('photos'))}</h3>
-    <p class="note" style="text-align:left">${esc(photoCount ? t('photosCount', { n: photoCount }) : t('photosNone'))}. ${esc(t('photosNote'))}</p>
+    ${inBrowser() ? installNote() : ''}
+    <p class="note" style="text-align:left">${esc(!photoCount ? t('photosNone') : photoCount === 1 ? t('photosOne') : t('photosCount', { n: photoCount }))}. ${esc(t('photosNote'))}</p>
     <div class="btn-row">
       <button class="btn small secondary" data-action="addPhotos">${esc(t('addPhotos'))}</button>
       ${photoCount ? `<button class="btn small secondary" data-action="removePhotos">${esc(t('removePhotos'))}</button>` : ''}
     </div>
     <h3></h3>
     <button class="btn small secondary" data-action="restart">${esc(t('restart'))}</button>
+    <button class="version" data-action="version">${esc(versionText())}</button>
     <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
+}
+
+// "Version 2.0.2 · offline bereit": a page with an active service worker starts without internet.
+function versionText() {
+  const build = window.HB_BUILD || {};
+  const version = t('version', { v: build.version || '?' });
+  if (build.artifact) return version;
+  const ready = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  return version + ' · ' + t(ready ? 'offlineReady' : 'offlineNot');
 }
 
 function confirmSheet(question) {
@@ -3889,6 +4036,7 @@ const App = {
   theme: null,
   photoCount: 0,
   reloadPending: false,
+  greetingRead: false, // the greeting card was closed since the page was loaded
 };
 
 const Play = {
@@ -3959,7 +4107,8 @@ function restoreGame(data) {
     const p = levelParams(data.level);
     const board = buildBoard(p.shape);
     if (!Array.isArray(data.stacks) || data.stacks.length !== board.cells.length) return null;
-    if (!Array.isArray(data.tray) || data.tray.length !== 3) return null;
+    if (!Array.isArray(data.tray) || data.tray.length !== 3 || !data.tray.some(Boolean)) return null;
+    if (p.goals && !Array.isArray(data.goals)) return null;
     if (data.v !== 2) return null; // a v1 game in progress starts its level fresh
     const rng = makeRng(0);
     rng.state = data.rng;
@@ -3992,10 +4141,24 @@ function saveNow() {
 }
 
 function refreshPhotoCount() {
-  return Photos.list().then((list) => {
+  return loadPhotos().then((list) => {
     App.photoCount = list.length;
     return list.length;
   });
+}
+
+// The photos for the presents. When the storage was cut and does not come back, only loading the
+// page again helps: that happens the next time she is on the home screen. No present gets lost.
+function loadPhotos() {
+  return Photos.list().then((list) => {
+    if (Photos.lost) App.reloadPending = true;
+    return list;
+  });
+}
+
+function closeSheet() {
+  Modal.close();
+  if (App.reloadPending && App.screen === 'home') showHome();
 }
 
 // ---------- theme and language ----------
@@ -4016,7 +4179,7 @@ function applyTheme() {
 }
 
 function refreshTexts() {
-  $('#btn-home').setAttribute('aria-label', t('home'));
+  $('#btn-home').setAttribute('aria-label', t('menu'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
   $('#rotate-text').textContent = t('rotate');
@@ -4052,10 +4215,11 @@ function renderHome() {
 function showHome() {
   if (App.reloadPending) {
     saveNow();
-    location.reload();
+    reloadPage();
     return;
   }
   App.screen = 'home';
+  letScreenSleep();
   fxClear();
   FX.confetti.length = 0;
   Play.busy = false;
@@ -4161,15 +4325,20 @@ function resumeSaved() {
 }
 
 function continueGame() {
-  const s = App.save;
-  if (s.game && s.game.level === s.level && resumeSaved()) return;
-  startLevel(s.level);
+  playLevel(App.save.level, () => Modal.close());
 }
 
-// Starts the level again with a new deal: the level on the board, or the current level from home.
+// The level that "restart" means: the one on the board or, from home, the one she has started.
+function levelInPlay() {
+  const s = App.save;
+  if (App.screen === 'game' && Play.g) return Play.g.level;
+  return s.game ? s.game.level : s.level;
+}
+
+// Starts the level again with a new deal.
 function restartLevel() {
   const s = App.save;
-  const level = App.screen === 'game' && Play.g ? Play.g.level : s.level;
+  const level = levelInPlay();
   s.attempts[level] = (s.attempts[level] || 0) + 1;
   s.game = null;
   startLevel(level);
@@ -4206,6 +4375,28 @@ const PlayClock = { last: 0, lastInput: 0, unsaved: 0 };
 
 function noteInput() {
   PlayClock.lastInput = Date.now();
+  keepScreenOn();
+}
+
+// Keeps the screen on while she thinks about a move: from a touch in a level until two minutes
+// after the last one. iPhones allow this in home-screen apps since iOS 18.4, and only in answer to
+// a touch (https://bugs.webkit.org/show_bug.cgi?id=255363). Where it is not allowed, nothing happens.
+const Awake = { lock: null, asking: false };
+
+function keepScreenOn() {
+  if (!navigator.wakeLock || Awake.lock || Awake.asking || App.screen !== 'game') return;
+  Awake.asking = true;
+  Promise.resolve().then(() => navigator.wakeLock.request('screen')).then((lock) => {
+    Awake.lock = lock;
+    lock.addEventListener('release', () => { if (Awake.lock === lock) Awake.lock = null; });
+    if (App.screen !== 'game') letScreenSleep();
+  }).catch(() => {}).then(() => { Awake.asking = false; });
+}
+
+function letScreenSleep() {
+  const lock = Awake.lock;
+  Awake.lock = null;
+  if (lock) lock.release().catch(() => {});
 }
 
 function tickPlayClock() {
@@ -4213,7 +4404,10 @@ function tickPlayClock() {
   const dt = PlayClock.last ? now - PlayClock.last : 0;
   PlayClock.last = now;
   if (!App.save || App.screen !== 'game' || document.hidden) return;
-  if (now - PlayClock.lastInput > 120000) return;
+  if (now - PlayClock.lastInput > 120000) {
+    letScreenSleep();
+    return;
+  }
   const add = Math.max(0, Math.min(dt, 2000));
   App.save.stats.playMs += add;
   PlayClock.unsaved += add;
@@ -4254,8 +4448,8 @@ function openLevels() {
 }
 
 // Plays level n: a started game of that level goes on; a started game of another level is
-// only given up after asking, when it already has a few moves.
-function playLevel(n) {
+// only given up after asking, when it already has a few moves. `back` follows a "no".
+function playLevel(n, back) {
   const s = App.save;
   if (s.game && s.game.level === n && resumeSaved()) {
     Modal.close();
@@ -4267,7 +4461,7 @@ function playLevel(n) {
     startLevel(n);
   };
   if (s.game && s.game.level !== n && (s.game.moves || 0) >= 3) {
-    confirmThen(t('discardQ', { n: s.game.level }), go, openLevels);
+    confirmThen(t('discardQ', { n: s.game.level, m: n }), go, back || openLevels);
     return;
   }
   go();
@@ -4328,6 +4522,7 @@ function place(slot, cell, from) {
   Sound.drop();
   Haptics.light();
   Play.busy = true;
+  App.save.greeted = true;
   countMove(res);
   saveNow();
   updateHud();
@@ -4406,7 +4601,7 @@ function onWin() {
   coach('');
   setTimeout(() => {
     if (App.screen !== 'game') return;
-    Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves), {
+    Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves, progressed), {
       next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       gift: () => openGift(giftDue, level, true),
@@ -4502,6 +4697,14 @@ const Fingers = new Set();
 
 function forgetFinger(e) {
   Fingers.delete(e.pointerId);
+}
+
+// For a finger, browsers count lifting it as the user's action, not touching the glass: what needs
+// one (sound after an interruption, keeping the screen on) is asked for here once more.
+function onFingerUp(e) {
+  forgetFinger(e);
+  Sound.unlock();
+  keepScreenOn();
 }
 
 // Finishes running animations at once: when a stack is placed, or for undo and hint.
@@ -4610,19 +4813,44 @@ function onPointerCancel(e) {
 
 // ---------- sheets ----------
 
+// The greeting card comes at every start, and whenever the app comes back to the front, until she
+// has placed her first stack (see place). So it is not used up while someone else sets up the
+// phone and adds the photos. `after` is given when the card is opened from the album.
 function showGreeting(after) {
-  Modal.open(greetingSheet(), {
-    ok: () => {
-      App.save.greeted = true;
-      writeSave(App.save);
-      if (after) after();
-      else Modal.close();
-    },
-  }, { cls: 'greeting-card', kind: 'greeting' });
+  const ok = after || (() => {
+    App.greetingRead = true;
+    Modal.close();
+  });
+  Modal.open(greetingSheet(), { ok }, { cls: 'greeting-card foot-sheet', kind: after ? 'card' : 'greeting' });
+}
+
+function greetIfNew() {
+  if (GIFT.enabled && !App.save.greeted && App.screen === 'home' && !Modal.isOpen()) showGreeting();
+}
+
+// Loads the page again (new version, or lost photo storage). A greeting she has just read does not
+// come a second time after it.
+function reloadPage() {
+  try {
+    if (App.greetingRead) sessionStorage.setItem('hb-greeting-read', '1');
+  } catch (e) {
+    // then she sees it twice
+  }
+  location.reload();
+}
+
+function readBeforeReload() {
+  try {
+    const read = !!sessionStorage.getItem('hb-greeting-read');
+    sessionStorage.removeItem('hb-greeting-read');
+    return read;
+  } catch (e) {
+    return false;
+  }
 }
 
 function openGift(k, level, fromWin) {
-  Photos.list().then((photos) => {
+  loadPhotos().then((photos) => {
     const photo = photos[k - 1];
     const url = photo ? Modal.url(photo.blob) : '';
     const msg = giftMessage(k, level);
@@ -4639,32 +4867,35 @@ function openGift(k, level, fromWin) {
         writeSave(App.save);
         setTimeout(() => {
           const buttons = fromWin
-            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(homeLabel(App.theme))}</button>`
+            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(t('menu'))}</button>`
             : `<button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
-          $('#sheet').innerHTML = giftOpenHtml(msg, url) + buttons;
+          $('#sheet').classList.add('foot-sheet');
+          $('#sheet').innerHTML = giftOpenHtml(msg, url, buttons);
+          fitGiftPhoto();
           renderHome();
         }, 750);
       },
       next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
-      close: () => Modal.close(),
+      close: closeSheet,
     }, { kind: 'gift' });
   });
 }
 
 function openAlbum() {
-  Photos.list().then((photos) => {
+  loadPhotos().then((photos) => {
     const opened = App.save.giftsOpened;
     const waiting = giftsWaiting(App.save, photos.length);
     const urls = photos.map((p, i) => (i < opened ? Modal.url(p.blob) : ''));
     const show = () => Modal.open(albumSheet(opened, waiting, urls), {
-      close: () => Modal.close(),
+      close: closeSheet,
       unwrap: () => openGift(opened + 1, App.save.level - 1, false),
       greeting: () => showGreeting(show),
       show: (b) => {
         const k = Number(b.dataset.k);
-        Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1]) +
-          `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`, { back: show }, { kind: 'gift' });
+        Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1],
+          `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`), { back: show }, { kind: 'gift', cls: 'foot-sheet' });
+        fitGiftPhoto();
       },
     }, { dismissable: true, kind: 'album', cls: 'foot-sheet' });
     show();
@@ -4678,8 +4909,9 @@ function confirmThen(question, yes, no) {
 function openSettings() {
   const s = App.save.settings;
   const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings', cls: 'foot-sheet' });
+  let taps = 0;
   const handlers = {
-    close: () => Modal.close(),
+    close: closeSheet,
     sound: (b) => {
       s.sound = !s.sound;
       Sound.setEnabled(s.sound);
@@ -4710,28 +4942,49 @@ function openSettings() {
     removePhotos: () => confirmThen(t('removePhotosQ'), () => {
       Photos.clear().then(refreshPhotoCount).then(openSettings);
     }, openSettings),
-    restart: () => confirmThen(t('restartQ'), () => {
+    restart: () => confirmThen(t('restartQ', { n: levelInPlay() }), () => {
       Modal.close();
       restartLevel();
     }, openSettings),
+    // five taps on the version line: start all over (for whoever sets up or tests a phone)
+    version: () => {
+      if (++taps < 5) return;
+      confirmThen(t('resetQ'), startAllOver, openSettings);
+    },
   };
   rerender();
 }
 
+// Level 1, the greeting card and the first present again. Settings and photos stay.
+function startAllOver() {
+  const settings = App.save.settings;
+  App.save = defaultSave();
+  App.save.settings = settings;
+  Play.g = null;
+  Play.history = [];
+  Play.state = 'idle';
+  writeSave(App.save);
+  location.reload();
+}
+
 async function handlePhotos(files) {
+  const all = Array.from(files || []);
+  if (!all.length) return;
   let added = 0;
-  let failed = 0;
-  for (const f of Array.from(files || [])) {
+  for (const [i, f] of all.entries()) {
+    toast(t('photosSaving', { n: i + 1, m: all.length }), 60000); // so nobody closes the app too early
     try {
       const blob = await Photos.shrink(f);
       await Photos.add(blob);
       added++;
     } catch (e) {
-      failed++;
+      // counted below
     }
   }
   await refreshPhotoCount();
-  toast(failed && !added ? t('photoError') : t('photosAdded', { n: added }));
+  toast(!added ? t('photoError')
+    : added < all.length ? t('photosAddedSome', { n: added, m: all.length })
+    : added === 1 ? t('photosAddedOne') : t('photosAdded', { n: added }));
   $('#photo-input').value = '';
   if (Modal.kind === 'settings') openSettings();
 }
@@ -4774,7 +5027,7 @@ function bindUi() {
   tap('#btn-levels', openLevels);
   tap('#btn-stats', openStats);
   document.addEventListener('pointerdown', noteInput, true);
-  document.addEventListener('pointerup', forgetFinger, true);
+  document.addEventListener('pointerup', onFingerUp, true);
   document.addEventListener('pointercancel', forgetFinger, true);
   $('#photo-input').addEventListener('change', (e) => handlePhotos(e.target.files));
 
@@ -4807,9 +5060,10 @@ function registerServiceWorker() {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (Modal.kind === 'settings') openSettings(); // now it says "ready offline"
     // A new version took over. Reload on the home screen; mid-level, wait until she goes home.
     if (!hadController) return;
-    if (App.screen === 'home' && !Modal.isOpen()) location.reload();
+    if (App.screen === 'home' && (!Modal.isOpen() || Modal.kind === 'greeting')) reloadPage();
     else App.reloadPending = true;
   });
 }
@@ -4835,10 +5089,14 @@ function boot() {
   setInterval(tickPlayClock, 1000);
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
-  document.addEventListener('visibilitychange', () => { if (document.hidden && App.save) saveNow(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveNow();
+    else greetIfNew();
+  });
   askPersistentStorage();
   registerServiceWorker();
-  if (GIFT.enabled && !App.save.greeted) setTimeout(() => showGreeting(), 500);
+  App.greetingRead = readBeforeReload();
+  if (!App.greetingRead) greetIfNew();
 
   // Hooks for the automated tests (tests/*.py) and for the balance report.
   window.HB = {

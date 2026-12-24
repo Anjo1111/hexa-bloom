@@ -271,12 +271,12 @@ function showBanner(html, ms) {
 }
 
 let toastTimer = 0;
-function toast(text) {
+function toast(text, ms) {
   const el = $('#toast');
   el.textContent = text;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 2200);
 }
 
 let coachTimer = 0;
@@ -391,7 +391,8 @@ function starsRowHtml(stars, animate) {
     `<i class="${i <= stars ? 'on' : ''}" style="--d:${0.35 + (i - 1) * 0.26}s">${ICONS.star}</i>`).join('')}</div>`;
 }
 
-function winSheet(level, gift, theme, stars, moves) {
+// `isNew`: the level was won for the first time. Only then the tree or garden grows.
+function winSheet(level, gift, theme, stars, moves, isNew) {
   const praise = t('praise');
   const title = praise[(level - 1) % praise.length];
   const reward = theme.progress === 'tree' ? t('ornamentAdded') : t('flowerPlanted');
@@ -400,13 +401,9 @@ function winSheet(level, gift, theme, stars, moves) {
     <h2>${esc(title)}</h2>
     <p>${esc(t('levelDone', { n: level }))}${moves ? ' · ' + esc(t('movesDone', { n: moves })) : ''}</p>
     ${stars < 3 ? `<p class="small-note">${esc(t('starsHow'))}</p>` : ''}
-    <div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>
+    ${isNew ? `<div class="flower-line">${miniProgressIcon(theme)}<span>${esc(reward)}</span></div>` : ''}
     ${gift ? `<button class="btn primary" data-action="gift">🎁 ${esc(t('openGift'))}</button>` : `<button class="btn primary" data-action="next">${esc(t('next'))}</button>`}
-    <button class="btn secondary" data-action="home">${esc(homeLabel(theme))}</button>`;
-}
-
-function homeLabel(theme) {
-  return t(theme.progress === 'tree' ? 'toTree' : 'toGarden');
+    <button class="btn secondary" data-action="home">${esc(t('menu'))}</button>`;
 }
 
 function fullSheet(canUndo, undosLeft) {
@@ -462,9 +459,21 @@ function greetingSheet() {
   return `
     <div class="big-emoji">🎄</div>
     <h2>${esc(GIFT.greetingTitle)}</h2>
-    <p>${esc(GIFT.greetingText)}</p>
+    <p class="greeting-text">${esc(GIFT.greetingText)}</p>
     <p class="sign">${esc(GIFT.signature)}</p>
-    <button class="btn primary" data-action="ok">${esc(t('letsGo'))}</button>`;
+    ${inBrowser() ? installNote() : ''}
+    <div class="sheet-foot"><button class="btn primary" data-action="ok">${esc(t('letsGo'))}</button></div>`;
+}
+
+// True in Safari and other iPhone browsers, false in the app on the home screen (only iPhones and
+// iPads know navigator.standalone). Safari deletes the data of a page that was not used for 7 days
+// (https://webkit.org/blog/10218/), and the installed app cannot see what was saved in the browser.
+function inBrowser() {
+  return navigator.standalone === false;
+}
+
+function installNote() {
+  return `<div class="install-note"><b>${esc(t('installTitle'))}</b><br>${esc(t('installText'))}</div>`;
 }
 
 function giftClosedSheet() {
@@ -474,13 +483,27 @@ function giftClosedSheet() {
     <p>${esc(t('tapToOpen'))}</p>`;
 }
 
-function giftOpenHtml(message, photoUrl) {
+function giftOpenHtml(message, photoUrl, buttons) {
   return `
     <div class="gift-content">
       ${photoUrl ? `<img class="gift-photo" src="${photoUrl}" alt="">` : '<div class="big-emoji">💝</div>'}
       ${message ? `<p class="gift-msg">${esc(message)}</p>` : ''}
       <p class="gift-sign">${esc(GIFT.signature)}</p>
-    </div>`;
+    </div>
+    <div class="sheet-foot">${buttons}</div>`;
+}
+
+// The photo gives way when the message and the buttons need the room: the message is what counts.
+function fitGiftPhoto() {
+  const sheet = $('#sheet');
+  const photo = sheet.querySelector('.gift-photo');
+  if (!photo) return;
+  const fit = () => {
+    const over = sheet.scrollHeight - sheet.clientHeight;
+    if (over > 0) photo.style.maxHeight = `${Math.round(Math.max(window.innerHeight * 0.24, photo.clientHeight - over))}px`;
+  };
+  if (photo.complete) fit();
+  else photo.addEventListener('load', fit, { once: true });
 }
 
 function totalStars(s) {
@@ -577,14 +600,25 @@ function settingsSheet(save, photoCount) {
     <h3>${esc(t('language'))}</h3>
     <div class="seg">${langBtn('auto', t('auto'))}${langBtn('de', 'Deutsch')}${langBtn('en', 'English')}</div>
     <h3>${esc(t('photos'))}</h3>
-    <p class="note" style="text-align:left">${esc(photoCount ? t('photosCount', { n: photoCount }) : t('photosNone'))}. ${esc(t('photosNote'))}</p>
+    ${inBrowser() ? installNote() : ''}
+    <p class="note" style="text-align:left">${esc(!photoCount ? t('photosNone') : photoCount === 1 ? t('photosOne') : t('photosCount', { n: photoCount }))}. ${esc(t('photosNote'))}</p>
     <div class="btn-row">
       <button class="btn small secondary" data-action="addPhotos">${esc(t('addPhotos'))}</button>
       ${photoCount ? `<button class="btn small secondary" data-action="removePhotos">${esc(t('removePhotos'))}</button>` : ''}
     </div>
     <h3></h3>
     <button class="btn small secondary" data-action="restart">${esc(t('restart'))}</button>
+    <button class="version" data-action="version">${esc(versionText())}</button>
     <div class="sheet-foot"><button class="btn primary" data-action="close">${esc(t('close'))}</button></div>`;
+}
+
+// "Version 2.0.2 · offline bereit": a page with an active service worker starts without internet.
+function versionText() {
+  const build = window.HB_BUILD || {};
+  const version = t('version', { v: build.version || '?' });
+  if (build.artifact) return version;
+  const ready = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  return version + ' · ' + t(ready ? 'offlineReady' : 'offlineNot');
 }
 
 function confirmSheet(question) {

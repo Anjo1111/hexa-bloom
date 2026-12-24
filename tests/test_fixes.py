@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
-"""Checks for the problems found in the review of 2026-12-23 (v2.0.1), in Chrome and, when it is
-installed, in WebKit, the engine of the iPhone (`playwright install webkit`).
+"""Checks for the problems found in the reviews of 2026-12-23 (v2.0.1) and 2026-12-24 (v2.0.2), in
+Chrome and, when it is installed, in WebKit, the engine of the iPhone (`playwright install webkit`).
 
 Presents are never lost, a second finger does not take over a drag, a hint stays until the
 stack is placed and is not charged twice, tapping the board does not skip an animation, the
 next stack can be dragged while the last move still plays, no undo after a win, a sheet closed
 at once stays closed, landscape shows a note, numbers on the tray stacks, no vibration switch
-on an iPhone, German wording. Run after `python build.py`:  python tests/test_fixes.py
+on an iPhone, German wording. v2.0.2: setting up the phone does not use up the greeting, photos
+survive a cut storage and are shown whole, readable cards on the board, "Spielen" asks before it
+drops a replay, small screens, version line. Run after `python build.py`:  python tests/test_fixes.py
 """
 import functools
 import http.server
+import re
 import sys
+import tempfile
 import threading
 from pathlib import Path
+
+from PIL import Image
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
+FIRST_MESSAGE = re.search(r"messages: \[\s*(['\"])(.*?)\1,", (ROOT / 'src' / 'gift.js').read_text(encoding='utf-8'), re.S).group(2)
+MESSAGES = re.findall(r"^    '(.*)',$", (ROOT / 'src' / 'gift.js').read_text(encoding='utf-8'), re.M)
 results = []
 
 FINISH = """async () => {
@@ -94,7 +102,7 @@ def run(engine, browser, url):
     page.evaluate(FINISH)
     page.wait_for_selector('#modal.open')
     page.wait_for_timeout(400)
-    check('the second button of the win sheet says where it goes', 'Zum Baum' in sheet() and '\nStart' not in sheet())
+    check('the second button of the win sheet says where it goes', 'Menü' in sheet() and '\nStart' not in sheet())
     page.click('[data-action=home]')
     page.wait_for_timeout(500)
     check('a skipped present waits: badge on Gifts', badge('#btn-gifts') == '1', badge('#btn-gifts'))
@@ -106,7 +114,7 @@ def run(engine, browser, url):
     page.wait_for_timeout(300)
     page.evaluate("document.querySelector('[data-action=open]').click()")
     page.wait_for_selector('.gift-msg')
-    check('unwrapped from the album', 'Danke' in sheet() and page.evaluate('HB.App.save.giftsOpened') == 1)
+    check('unwrapped from the album', FIRST_MESSAGE in sheet() and page.evaluate('HB.App.save.giftsOpened') == 1)
     page.evaluate("document.querySelector('[data-action=close]').click()")
     page.wait_for_timeout(500)
     check('no badge once it is unwrapped', badge('#btn-gifts') == '')
@@ -248,6 +256,277 @@ def run(engine, browser, url):
     ctx.close()
 
 
+# Every storage connection the app opens is remembered, so a test can cut it like iOS does.
+CUT_STORAGE = """(() => {
+  window.__dbs = []; window.__mode = 'ok';
+  const open = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (...a) {
+    if (window.__mode === 'silent') return {};                      // never answers
+    if (window.__mode === 'dead') throw new Error('Connection to Indexed Database server lost');
+    const r = open.apply(this, a); r.addEventListener('success', () => window.__dbs.push(r.result)); return r;
+  };
+  window.cut = (mode) => { window.__mode = mode; window.__dbs.forEach((d) => d.close()); };
+})()"""
+
+
+def run202(engine, launcher, url):
+    """v2.0.2. A phone with its own storage on disk: photos need it in WebKit."""
+    def check(name, ok, detail=''):
+        results.append(bool(ok))
+        print(('PASS ' if ok else 'FAIL ') + f'[{engine}] {name}' + (f'  ({detail})' if detail != '' else ''), flush=True)
+
+    folder = Path(tempfile.mkdtemp())
+    photos = []
+    for name, size in (('portrait', (900, 1200)), ('landscape', (1200, 900)), ('tall', (700, 1520))):
+        Image.new('RGB', size, (90, 140, 190)).save(folder / f'{name}.jpg')
+        photos.append(str(folder / f'{name}.jpg'))
+    (folder / 'broken.jpg').write_text('not a photo')
+
+    ctx = launcher.launch_persistent_context(str(folder / 'profile'), viewport={'width': 390, 'height': 844}, device_scale_factor=1, is_mobile=True, has_touch=True, locale='de-DE')
+    page = ctx.new_page()
+    page.add_init_script(CUT_STORAGE)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    ready = 'window.HB && HB.App.save'
+    sheet = lambda: page.inner_text('#sheet')
+    act = lambda name: page.evaluate(f"document.querySelector('#sheet [data-action={name}]').click()")
+    kind = lambda: page.evaluate("HB.Modal.isOpen() ? HB.Modal.kind : ''")
+
+    def restart(level=None, **save):
+        if level is not None:
+            page.evaluate("""([level, save]) => {
+                HB.Play.g = null; HB.Play.state = 'idle';
+                Object.assign(HB.App.save, { level, greeted: true, tutorialDone: true, giftsOpened: 0, game: null, newFlower: false, attempts: {}, seen: { ice: true, goals: true, gifts: true }, stars: {} }, save); }""", [level, save])
+        page.reload()
+        page.wait_for_function(ready)
+        page.wait_for_timeout(350)
+
+    def moves(n):
+        page.evaluate("""async (n) => { for (let i = 0; i < n; i++) { HB.fastForward(); const m = HB.bestMove(HB.Play.g); HB.place(m.slot, m.cell); await new Promise((r) => setTimeout(r, 0)); } HB.fastForward(); }""", n)
+
+    # --- setting up her phone: greeting, photos, close; then she opens it ---
+    page.goto(url)
+    page.wait_for_function(ready)
+    check('first start: the greeting is there at once', kind() == 'greeting', kind())
+    check('no note about installing outside of iPhone browsers', 'Home-Bildschirm' not in sheet())
+    act('ok')
+    page.wait_for_timeout(400)
+    page.click('#btn-settings')
+    page.wait_for_selector('#modal.open')
+    page.set_input_files('#photo-input', photos[:1])
+    page.wait_for_function('HB.App.photoCount === 1')
+    page.wait_for_timeout(200)
+    one = page.inner_text('#toast')
+    check('one photo: German singular', one == 'Foto hinzugefügt' and '1 Foto auf' in sheet(), one)
+    page.set_input_files('#photo-input', photos[1:] + [str(folder / 'broken.jpg')])
+    page.wait_for_function('HB.App.photoCount === 3')
+    page.wait_for_timeout(200)
+    check('a photo that fails is not kept quiet', page.inner_text('#toast') == '2 von 3 Fotos hinzugefügt', page.inner_text('#toast'))
+    page.wait_for_function("document.querySelector('.version').textContent.includes('offline bereit') && !document.querySelector('.version').textContent.includes('nicht')", timeout=8000)
+    version = page.evaluate("document.querySelector('.version').textContent")
+    check('Settings shows version and "offline bereit"', version == 'Version ' + page.evaluate('HB_BUILD.version') + ' · offline bereit', version)
+    act('close')
+    page.wait_for_timeout(400)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    check('the app comes back to the front before she has played: greeting again', kind() == 'greeting', kind())
+    act('ok')
+    restart()
+    check('she opens it for the first time: the greeting is still there', kind() == 'greeting', kind())
+    act('ok')
+    page.wait_for_timeout(400)
+    page.click('#btn-play')
+    page.wait_for_function('HB.Play.g && HB.idle()', timeout=15000)
+    moves(1)
+    restart()
+    check('after her first stack it does not come back', kind() == '' and page.evaluate('HB.App.save.greeted'))
+    page.click('#btn-gifts')
+    page.wait_for_selector('#modal.open')
+    act('greeting')
+    check('the album still has the card', kind() == 'card')
+    act('ok')
+    page.wait_for_timeout(100)
+    check('and goes back to the album', kind() == 'album')
+
+    # --- photos ---
+    def unwrap():
+        page.click('#btn-gifts')
+        page.wait_for_selector('[data-action=unwrap]')
+        page.wait_for_timeout(300)
+        act('unwrap')
+        page.wait_for_selector('[data-action=open]', timeout=9000)
+        page.wait_for_timeout(150)
+        act('open')
+        page.wait_for_selector('.gift-sign')
+        page.wait_for_timeout(300)
+
+    shown = "(() => { const i = document.querySelector('.gift-photo'); return !!i && i.complete && i.naturalWidth > 0; })()"
+    page.set_viewport_size({'width': 375, 'height': 667})
+    ratios = []
+    restart(10)
+    for k in range(3):
+        unwrap()
+        ratios.append(page.evaluate("""() => { const i = document.querySelector('.gift-photo'), r = i.getBoundingClientRect(), b = document.querySelector('.sheet-foot .btn').getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect();
+            return { cut: Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight) > 0.02, button: b.bottom <= s.bottom && b.bottom <= innerHeight, wide: r.width <= s.width }; }"""))
+        act('close')
+        page.wait_for_timeout(400)
+    check('photos are shown whole, and the button stays in view (iPhone SE)', all(r == {'cut': False, 'button': True, 'wide': True} for r in ratios), ratios)
+    page.set_viewport_size({'width': 390, 'height': 844})
+
+    # right after a level there are two buttons: the longest message is still readable without scrolling
+    longest = max(range(len(MESSAGES)), key=lambda i: len(MESSAGES[i]))
+    fits = {}
+    for w, h in ((390, 844), (375, 667)):
+        page.set_viewport_size({'width': w, 'height': h})
+        restart((longest + 1) * 3, giftsOpened=longest)
+        page.click('#btn-play')
+        page.wait_for_function('HB.Play.g && HB.idle()', timeout=15000)
+        page.evaluate(FINISH)
+        page.wait_for_selector('[data-action=gift]', timeout=6000)
+        page.wait_for_timeout(300)
+        act('gift')
+        page.wait_for_selector('[data-action=open]')
+        page.wait_for_timeout(150)
+        act('open')
+        page.wait_for_selector('.gift-sign')
+        page.wait_for_timeout(500)
+        fits[f'{w}x{h}'] = page.evaluate("""() => { const sheet = document.querySelector('#sheet'), i = document.querySelector('.gift-photo'), r = i && i.getBoundingClientRect(), sign = document.querySelector('.gift-sign').getBoundingClientRect(), foot = document.querySelector('.sheet-foot .btn').getBoundingClientRect();
+            return [sheet.scrollHeight <= sheet.clientHeight + 1, sign.bottom <= foot.top, document.querySelectorAll('.sheet-foot .btn').length === 2, !i || Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight) < 0.02]; }""")
+        act('home')
+        page.wait_for_timeout(500)
+    check('the longest message after a level: all of it above the two buttons, photo whole', all(all(v) for v in fits.values()), fits)
+    page.set_viewport_size({'width': 390, 'height': 844})
+
+    restart(10)
+    page.evaluate("cut('ok')")
+    unwrap()
+    check('storage cut while the app was away: the present still shows its photo', page.evaluate(shown))
+    restart(10)
+    page.evaluate("cut('dead')")
+    page.click('#btn-gifts')
+    page.wait_for_selector('#modal.open')
+    page.evaluate("window.__same = true")
+    act('close')
+    page.wait_for_function('!window.__same && window.HB && HB.App.save', timeout=8000)
+    page.wait_for_function('HB.App.photoCount === 3', timeout=8000)
+    check('storage gone for good: the page loads again on the home screen and finds the photos', True)
+    restart(10)
+    page.evaluate("cut('silent')")
+    page.wait_for_timeout(50)
+    before = page.evaluate('performance.now()')
+    page.evaluate("document.querySelector('#btn-gifts').click()")
+    page.wait_for_selector('#modal.open', timeout=9000)
+    waited = page.evaluate('performance.now()') - before
+    check('storage that never answers does not block the album', waited < 4500, f'{waited:.0f} ms')
+
+    # --- a started replay ---
+    restart(8, giftsOpened=2)
+    page.evaluate('HB.playLevel(3)')
+    page.wait_for_function('HB.Play.g && HB.Play.g.level === 3 && HB.idle()', timeout=15000)
+    moves(5)
+    page.click('#btn-home')
+    page.wait_for_timeout(500)
+    page.click('#btn-play')
+    page.wait_for_timeout(400)
+    check('"Spielen" asks before it drops a started replay', kind() == 'confirm' and 'Level 3' in sheet() and 'Level 8' in sheet(), sheet().replace('\n', ' '))
+    act('no')
+    page.wait_for_timeout(400)
+    check('"Nein" keeps the replay and stays in the menu', page.evaluate("[HB.App.save.game.level, HB.App.save.game.moves, HB.App.screen].join()") == '3,5,home' and kind() == '')
+    page.click('#btn-settings')
+    page.wait_for_selector('#modal.open')
+    act('restart')
+    page.wait_for_timeout(200)
+    asked = sheet().split('\n')[0]
+    act('yes')
+    page.wait_for_timeout(600)
+    check('"Level neu starten" means the level she is in', asked == 'Level 3 neu starten?' and page.evaluate('HB.Play.g.level') == 3, asked)
+    page.evaluate(FINISH)
+    page.wait_for_selector('#modal.open', timeout=6000)
+    page.wait_for_timeout(300)
+    check('winning a replay does not promise a new ornament', 'Kugel' not in sheet() and 'Level 3 geschafft' in sheet(), sheet().replace('\n', ' '))
+    act('home')
+    page.wait_for_timeout(500)
+
+    # --- cards on the board: solid ground in every look; clock readable in the light looks ---
+    alphas = {}
+    for look in ('christmas', 'meadow', 'dusk', 'paper'):
+        restart(16, settings={'sound': True, 'haptics': True, 'theme': look, 'lang': 'auto'})
+        page.click('#btn-play')
+        page.wait_for_selector('#banner.show')
+        alphas[look] = page.evaluate("""() => ['#banner', '#coach'].map((q) => { const m = getComputedStyle(document.querySelector(q)).backgroundColor.match(/[\\d.]+/g).map(Number); return m.length > 3 ? m[3] : 1; }).concat(getComputedStyle(document.querySelector('.status-shade')).backgroundImage !== 'none')""")
+    check('goal card and tutorial text have a solid ground', all(min(a[:2]) >= 0.95 for a in alphas.values()), alphas)
+    check('a shade behind the white clock in the light looks only', [a[2] for a in alphas.values()] == [False, True, False, True])
+
+    # --- small screens ---
+    for w, h in ((320, 568), (320, 693), (375, 667)):
+        page.set_viewport_size({'width': w, 'height': h})
+        restart(142, giftsOpened=6)
+        home = page.evaluate("[...document.querySelectorAll('.dock-btn, .play-btn, .brand h1')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })")
+        page.click('#btn-play')
+        page.wait_for_function('HB.Play.g && HB.idle()', timeout=15000)
+        hud = page.evaluate("[...document.querySelectorAll('.round-btn')].every((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.width - r.height) < 1 && r.left >= 0 && r.right <= innerWidth; })")
+        check(f'{w}x{h}: everything of the menu on the screen, round buttons in the level', home and hud, f'menu {home}, level {hud}')
+    page.set_viewport_size({'width': 390, 'height': 844})
+
+    # --- start all over: five taps on the version line ---
+    restart(12, giftsOpened=3)
+    page.click('#btn-settings')
+    page.wait_for_selector('#modal.open')
+    for _ in range(4):
+        act('version')
+    quiet = kind()
+    act('version')
+    page.wait_for_timeout(200)
+    check('four taps on the version line do nothing, the fifth asks', quiet == 'settings' and kind() == 'confirm' and 'von vorn' in sheet())
+    page.evaluate('window.__same = true')
+    act('yes')
+    page.wait_for_function('!window.__same && window.HB && HB.App.save', timeout=8000)
+    page.wait_for_function('HB.App.photoCount === 3', timeout=8000)
+    page.wait_for_timeout(200)
+    check('then level 1 and the greeting are back, the photos stay', page.evaluate('[HB.App.save.level, HB.App.save.giftsOpened, HB.App.save.greeted].join()') == '1,0,false' and kind() == 'greeting')
+
+    # --- in Safari instead of the installed app ---
+    tab = ctx.new_page()
+    tab.add_init_script("Object.defineProperty(Navigator.prototype, 'standalone', { get: () => false, configurable: true })")
+    tab.goto(url)
+    tab.wait_for_function(ready)
+    tab.wait_for_timeout(300)
+    check('in an iPhone browser the greeting explains how to install', 'Zum Home-Bildschirm' in tab.inner_text('#sheet'))
+    tab.evaluate("document.querySelector('[data-action=ok]').click()")
+    tab.wait_for_timeout(400)
+    tab.click('#btn-settings')
+    tab.wait_for_selector('#modal.open')
+    check('and so do the Settings above the photos', 'Zum Home-Bildschirm' in tab.inner_text('#sheet'))
+    tab.close()
+    # --- the screen stays on while she thinks ---
+    awake = ctx.new_page()
+    awake.add_init_script("""(() => {
+      window.__on = 0; window.__asked = 0;
+      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request: () => { window.__asked++; const l = new EventTarget(); window.__on++; l.release = () => { window.__on--; l.dispatchEvent(new Event('release')); return Promise.resolve(); }; return Promise.resolve(l); } }) });
+    })()""")
+    awake.goto(url)
+    awake.wait_for_function(ready)
+    awake.evaluate("HB.App.save.greeted = true; HB.Modal.close()")
+    awake.wait_for_timeout(400)
+    states = [awake.evaluate('__on')]
+    awake.click('#btn-play')
+    awake.wait_for_timeout(300)
+    states.append(awake.evaluate('__on'))
+    awake.evaluate("HB.PlayClock.lastInput = Date.now() - 121000; HB.tickPlayClock()")
+    awake.wait_for_timeout(50)
+    states.append(awake.evaluate('__on'))
+    awake.mouse.click(195, 90)
+    awake.wait_for_timeout(100)
+    states.append(awake.evaluate('__on'))
+    awake.click('#btn-home')
+    awake.wait_for_timeout(100)
+    states.append(awake.evaluate('__on'))
+    check('the screen stays on in a level, until 2 minutes after the last touch', states == [0, 1, 0, 1, 0], states)
+    awake.close()
+
+    check('no script errors (2.0.2)', not errors, '; '.join(errors[:3]))
+    ctx.close()
+
+
 def main():
     if not (DOCS / 'index.html').exists():
         sys.exit('Run python build.py first.')
@@ -263,6 +542,7 @@ def main():
                 continue
             run(engine, browser, url)
             browser.close()
+            run202(engine, getattr(p, engine), url)
     srv.shutdown()
     print(f'\n{sum(results)}/{len(results)} checks passed')
     sys.exit(0 if results and all(results) else 1)

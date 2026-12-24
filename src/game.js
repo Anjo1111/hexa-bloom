@@ -7,6 +7,7 @@ const App = {
   theme: null,
   photoCount: 0,
   reloadPending: false,
+  greetingRead: false, // the greeting card was closed since the page was loaded
 };
 
 const Play = {
@@ -77,7 +78,8 @@ function restoreGame(data) {
     const p = levelParams(data.level);
     const board = buildBoard(p.shape);
     if (!Array.isArray(data.stacks) || data.stacks.length !== board.cells.length) return null;
-    if (!Array.isArray(data.tray) || data.tray.length !== 3) return null;
+    if (!Array.isArray(data.tray) || data.tray.length !== 3 || !data.tray.some(Boolean)) return null;
+    if (p.goals && !Array.isArray(data.goals)) return null;
     if (data.v !== 2) return null; // a v1 game in progress starts its level fresh
     const rng = makeRng(0);
     rng.state = data.rng;
@@ -110,10 +112,24 @@ function saveNow() {
 }
 
 function refreshPhotoCount() {
-  return Photos.list().then((list) => {
+  return loadPhotos().then((list) => {
     App.photoCount = list.length;
     return list.length;
   });
+}
+
+// The photos for the presents. When the storage was cut and does not come back, only loading the
+// page again helps: that happens the next time she is on the home screen. No present gets lost.
+function loadPhotos() {
+  return Photos.list().then((list) => {
+    if (Photos.lost) App.reloadPending = true;
+    return list;
+  });
+}
+
+function closeSheet() {
+  Modal.close();
+  if (App.reloadPending && App.screen === 'home') showHome();
 }
 
 // ---------- theme and language ----------
@@ -134,7 +150,7 @@ function applyTheme() {
 }
 
 function refreshTexts() {
-  $('#btn-home').setAttribute('aria-label', t('home'));
+  $('#btn-home').setAttribute('aria-label', t('menu'));
   $('#btn-undo').setAttribute('aria-label', t('undo'));
   $('#btn-hint').setAttribute('aria-label', t('hint'));
   $('#rotate-text').textContent = t('rotate');
@@ -170,10 +186,11 @@ function renderHome() {
 function showHome() {
   if (App.reloadPending) {
     saveNow();
-    location.reload();
+    reloadPage();
     return;
   }
   App.screen = 'home';
+  letScreenSleep();
   fxClear();
   FX.confetti.length = 0;
   Play.busy = false;
@@ -279,15 +296,20 @@ function resumeSaved() {
 }
 
 function continueGame() {
-  const s = App.save;
-  if (s.game && s.game.level === s.level && resumeSaved()) return;
-  startLevel(s.level);
+  playLevel(App.save.level, () => Modal.close());
 }
 
-// Starts the level again with a new deal: the level on the board, or the current level from home.
+// The level that "restart" means: the one on the board or, from home, the one she has started.
+function levelInPlay() {
+  const s = App.save;
+  if (App.screen === 'game' && Play.g) return Play.g.level;
+  return s.game ? s.game.level : s.level;
+}
+
+// Starts the level again with a new deal.
 function restartLevel() {
   const s = App.save;
-  const level = App.screen === 'game' && Play.g ? Play.g.level : s.level;
+  const level = levelInPlay();
   s.attempts[level] = (s.attempts[level] || 0) + 1;
   s.game = null;
   startLevel(level);
@@ -324,6 +346,28 @@ const PlayClock = { last: 0, lastInput: 0, unsaved: 0 };
 
 function noteInput() {
   PlayClock.lastInput = Date.now();
+  keepScreenOn();
+}
+
+// Keeps the screen on while she thinks about a move: from a touch in a level until two minutes
+// after the last one. iPhones allow this in home-screen apps since iOS 18.4, and only in answer to
+// a touch (https://bugs.webkit.org/show_bug.cgi?id=255363). Where it is not allowed, nothing happens.
+const Awake = { lock: null, asking: false };
+
+function keepScreenOn() {
+  if (!navigator.wakeLock || Awake.lock || Awake.asking || App.screen !== 'game') return;
+  Awake.asking = true;
+  Promise.resolve().then(() => navigator.wakeLock.request('screen')).then((lock) => {
+    Awake.lock = lock;
+    lock.addEventListener('release', () => { if (Awake.lock === lock) Awake.lock = null; });
+    if (App.screen !== 'game') letScreenSleep();
+  }).catch(() => {}).then(() => { Awake.asking = false; });
+}
+
+function letScreenSleep() {
+  const lock = Awake.lock;
+  Awake.lock = null;
+  if (lock) lock.release().catch(() => {});
 }
 
 function tickPlayClock() {
@@ -331,7 +375,10 @@ function tickPlayClock() {
   const dt = PlayClock.last ? now - PlayClock.last : 0;
   PlayClock.last = now;
   if (!App.save || App.screen !== 'game' || document.hidden) return;
-  if (now - PlayClock.lastInput > 120000) return;
+  if (now - PlayClock.lastInput > 120000) {
+    letScreenSleep();
+    return;
+  }
   const add = Math.max(0, Math.min(dt, 2000));
   App.save.stats.playMs += add;
   PlayClock.unsaved += add;
@@ -372,8 +419,8 @@ function openLevels() {
 }
 
 // Plays level n: a started game of that level goes on; a started game of another level is
-// only given up after asking, when it already has a few moves.
-function playLevel(n) {
+// only given up after asking, when it already has a few moves. `back` follows a "no".
+function playLevel(n, back) {
   const s = App.save;
   if (s.game && s.game.level === n && resumeSaved()) {
     Modal.close();
@@ -385,7 +432,7 @@ function playLevel(n) {
     startLevel(n);
   };
   if (s.game && s.game.level !== n && (s.game.moves || 0) >= 3) {
-    confirmThen(t('discardQ', { n: s.game.level }), go, openLevels);
+    confirmThen(t('discardQ', { n: s.game.level, m: n }), go, back || openLevels);
     return;
   }
   go();
@@ -446,6 +493,7 @@ function place(slot, cell, from) {
   Sound.drop();
   Haptics.light();
   Play.busy = true;
+  App.save.greeted = true;
   countMove(res);
   saveNow();
   updateHud();
@@ -524,7 +572,7 @@ function onWin() {
   coach('');
   setTimeout(() => {
     if (App.screen !== 'game') return;
-    Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves), {
+    Modal.open(winSheet(level, giftDue, App.theme, stars, Play.g.moves, progressed), {
       next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
       gift: () => openGift(giftDue, level, true),
@@ -620,6 +668,14 @@ const Fingers = new Set();
 
 function forgetFinger(e) {
   Fingers.delete(e.pointerId);
+}
+
+// For a finger, browsers count lifting it as the user's action, not touching the glass: what needs
+// one (sound after an interruption, keeping the screen on) is asked for here once more.
+function onFingerUp(e) {
+  forgetFinger(e);
+  Sound.unlock();
+  keepScreenOn();
 }
 
 // Finishes running animations at once: when a stack is placed, or for undo and hint.
@@ -728,19 +784,44 @@ function onPointerCancel(e) {
 
 // ---------- sheets ----------
 
+// The greeting card comes at every start, and whenever the app comes back to the front, until she
+// has placed her first stack (see place). So it is not used up while someone else sets up the
+// phone and adds the photos. `after` is given when the card is opened from the album.
 function showGreeting(after) {
-  Modal.open(greetingSheet(), {
-    ok: () => {
-      App.save.greeted = true;
-      writeSave(App.save);
-      if (after) after();
-      else Modal.close();
-    },
-  }, { cls: 'greeting-card', kind: 'greeting' });
+  const ok = after || (() => {
+    App.greetingRead = true;
+    Modal.close();
+  });
+  Modal.open(greetingSheet(), { ok }, { cls: 'greeting-card foot-sheet', kind: after ? 'card' : 'greeting' });
+}
+
+function greetIfNew() {
+  if (GIFT.enabled && !App.save.greeted && App.screen === 'home' && !Modal.isOpen()) showGreeting();
+}
+
+// Loads the page again (new version, or lost photo storage). A greeting she has just read does not
+// come a second time after it.
+function reloadPage() {
+  try {
+    if (App.greetingRead) sessionStorage.setItem('hb-greeting-read', '1');
+  } catch (e) {
+    // then she sees it twice
+  }
+  location.reload();
+}
+
+function readBeforeReload() {
+  try {
+    const read = !!sessionStorage.getItem('hb-greeting-read');
+    sessionStorage.removeItem('hb-greeting-read');
+    return read;
+  } catch (e) {
+    return false;
+  }
 }
 
 function openGift(k, level, fromWin) {
-  Photos.list().then((photos) => {
+  loadPhotos().then((photos) => {
     const photo = photos[k - 1];
     const url = photo ? Modal.url(photo.blob) : '';
     const msg = giftMessage(k, level);
@@ -757,32 +838,35 @@ function openGift(k, level, fromWin) {
         writeSave(App.save);
         setTimeout(() => {
           const buttons = fromWin
-            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(homeLabel(App.theme))}</button>`
+            ? `<button class="btn primary" data-action="next">${esc(t('next'))}</button><button class="btn secondary" data-action="home">${esc(t('menu'))}</button>`
             : `<button class="btn primary" data-action="close">${esc(t('close'))}</button>`;
-          $('#sheet').innerHTML = giftOpenHtml(msg, url) + buttons;
+          $('#sheet').classList.add('foot-sheet');
+          $('#sheet').innerHTML = giftOpenHtml(msg, url, buttons);
+          fitGiftPhoto();
           renderHome();
         }, 750);
       },
       next: () => { Modal.close(); startLevel(level + 1); },
       home: () => { Modal.close(); showHome(); },
-      close: () => Modal.close(),
+      close: closeSheet,
     }, { kind: 'gift' });
   });
 }
 
 function openAlbum() {
-  Photos.list().then((photos) => {
+  loadPhotos().then((photos) => {
     const opened = App.save.giftsOpened;
     const waiting = giftsWaiting(App.save, photos.length);
     const urls = photos.map((p, i) => (i < opened ? Modal.url(p.blob) : ''));
     const show = () => Modal.open(albumSheet(opened, waiting, urls), {
-      close: () => Modal.close(),
+      close: closeSheet,
       unwrap: () => openGift(opened + 1, App.save.level - 1, false),
       greeting: () => showGreeting(show),
       show: (b) => {
         const k = Number(b.dataset.k);
-        Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1]) +
-          `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`, { back: show }, { kind: 'gift' });
+        Modal.open(giftOpenHtml(giftMessage(k, k * GIFT.everyLevels), urls[k - 1],
+          `<button class="btn primary" data-action="back">${esc(t('continue'))}</button>`), { back: show }, { kind: 'gift', cls: 'foot-sheet' });
+        fitGiftPhoto();
       },
     }, { dismissable: true, kind: 'album', cls: 'foot-sheet' });
     show();
@@ -796,8 +880,9 @@ function confirmThen(question, yes, no) {
 function openSettings() {
   const s = App.save.settings;
   const rerender = () => Modal.open(settingsSheet(App.save, App.photoCount), handlers, { dismissable: true, keepScroll: true, kind: 'settings', cls: 'foot-sheet' });
+  let taps = 0;
   const handlers = {
-    close: () => Modal.close(),
+    close: closeSheet,
     sound: (b) => {
       s.sound = !s.sound;
       Sound.setEnabled(s.sound);
@@ -828,28 +913,49 @@ function openSettings() {
     removePhotos: () => confirmThen(t('removePhotosQ'), () => {
       Photos.clear().then(refreshPhotoCount).then(openSettings);
     }, openSettings),
-    restart: () => confirmThen(t('restartQ'), () => {
+    restart: () => confirmThen(t('restartQ', { n: levelInPlay() }), () => {
       Modal.close();
       restartLevel();
     }, openSettings),
+    // five taps on the version line: start all over (for whoever sets up or tests a phone)
+    version: () => {
+      if (++taps < 5) return;
+      confirmThen(t('resetQ'), startAllOver, openSettings);
+    },
   };
   rerender();
 }
 
+// Level 1, the greeting card and the first present again. Settings and photos stay.
+function startAllOver() {
+  const settings = App.save.settings;
+  App.save = defaultSave();
+  App.save.settings = settings;
+  Play.g = null;
+  Play.history = [];
+  Play.state = 'idle';
+  writeSave(App.save);
+  location.reload();
+}
+
 async function handlePhotos(files) {
+  const all = Array.from(files || []);
+  if (!all.length) return;
   let added = 0;
-  let failed = 0;
-  for (const f of Array.from(files || [])) {
+  for (const [i, f] of all.entries()) {
+    toast(t('photosSaving', { n: i + 1, m: all.length }), 60000); // so nobody closes the app too early
     try {
       const blob = await Photos.shrink(f);
       await Photos.add(blob);
       added++;
     } catch (e) {
-      failed++;
+      // counted below
     }
   }
   await refreshPhotoCount();
-  toast(failed && !added ? t('photoError') : t('photosAdded', { n: added }));
+  toast(!added ? t('photoError')
+    : added < all.length ? t('photosAddedSome', { n: added, m: all.length })
+    : added === 1 ? t('photosAddedOne') : t('photosAdded', { n: added }));
   $('#photo-input').value = '';
   if (Modal.kind === 'settings') openSettings();
 }

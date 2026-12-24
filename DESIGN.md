@@ -1,6 +1,26 @@
-# Hexa Bloom: design notes (v2.0.1)
+# Hexa Bloom: design notes (v2.0.2)
 
 A calm hex-stacking puzzle, built as a Christmas present for Anjo's mother. Version 1 was built on 2026-12-18, version 2 on 2026-12-21. It runs as an installable web app (an icon on the iPhone home screen, full screen, works offline) and as a single HTML file in claude.ai for previewing.
+
+## What changed in v2.0.2 (2026-12-24, second review: handing it over)
+Found by rehearsing the hand-over step by step, by looking at every screen on five phone sizes, and by random play. Each one was reproduced in v2.0.1 first, except the ones marked (s), which rest on a source. Checks: second half of `tests/test_fixes.py`.
+
+| ID | Before | Now |
+|---|---|---|
+| HB32 | Whoever opened the app to add the photos used up the greeting card; she would never have seen it | It comes at every start, and whenever the app comes back to the front, until the first stack is placed |
+| HB33 | (s) iPhones can cut the photo storage of an app that was in the background for hours ([WebKit 277615](https://bugs.webkit.org/show_bug.cgi?id=277615)); a present opened then showed no photo and nobody was told | It connects again; if that fails, the page loads again on the menu. A storage that never answers no longer blocks a present |
+| HB34 | Photos were cut at top and bottom to fit (portrait on an iPhone SE 6% each, 9:16 and longer up to 23%) | Always the whole photo; the buttons stay in view, and the photo gets smaller when the message needs the room (before that, the end of messages 4 and 6 was hidden behind the two buttons after a level) |
+| HB35 | The goal card at the start of a level and the first tutorial text were see-through glass over white ice and yellow stacks, unreadable | Solid ground (`--panel`) |
+| HB36 | "Spielen" dropped a started replay without asking; "Level neu starten" restarted the newest level instead of the one she was in | It asks, and names the level |
+| HB37 | 320 px wide phones (enlarged display): bottom row of the menu cut off, words and numbers broken in the stats, oval buttons; messages used only half the width on every phone | Fits from 320x568 on; messages use the whole width |
+| HB38 | Nothing told which version runs or whether it works offline; adding photos showed no progress and kept quiet about a photo that failed | A line in Settings ("Version 2.0.2 · offline bereit"), progress while saving, "2 von 3 Fotos hinzugefügt" |
+| HB39 | Winning an old level again promised a new ornament that never came | Only for a first win |
+| HB40 | (s) The iPhone writes clock and battery in white over the app, unreadable on the light looks (default from 7 January); since iOS 26.3 an app can end above the bottom of the screen ([WebKit 313800](https://bugs.webkit.org/show_bug.cgi?id=313800)) and the strip would be white | A soft shade behind the clock in Meadow and Paper; the page has a matching ground colour |
+| HB41 | (s) The screen went dark while she thinks about a move (auto-lock, 30 seconds by default) | Stays on in a level until 2 minutes after the last touch (home-screen apps since iOS 18.4) |
+| HB42 | "Zum Baum" / "Zum Garten" on the win sheet, "Nochmal", "Zehn gleiche Farben verschwinden" | "Menü" (Anjo's word), "Level neu starten", "Zehn gleiche Plättchen verschwinden" |
+| HB43 | (s) Opened in Safari instead of from the icon, progress and photos are saved in the wrong place and deleted after 7 days without use | Greeting and Settings say so and explain how to install |
+| HB44 | A damaged save could end in a level without stacks | The level starts fresh |
+| HB45 | No way to try the first start again on the same phone | Five taps on the version line start all over (after a question); photos and settings stay |
 
 ## What changed in v2.0.1 (2026-12-23, review by a newer model)
 Reproduced or measured in v2.0 first, except HB7 and the interruption part of HB10 (from sources and the code). `tests/test_fixes.py` holds the checks; 19 of its 27 fail on v2.0.
@@ -85,10 +105,10 @@ Levels 1-20 are a hand-made table; from level 21 they are generated (every fifth
 Against the targets set for v2: careful play always wins (greedy at least 90% everywhere); careless play wins less and less (random about 10-25% from level 21 on, as planned). Levels 6-20 are a little easier than planned (target for random play 40-60% on 6-10 and 20-40% on 11-20), because the levels that introduce a rule (6, 9, 15) were kept gentle.
 
 ## Personal gift features (`src/gift.js`)
-- **Greeting card:** shown once on the first start, later again from the gift album on the home screen.
+- **Greeting card:** shown at every start until she has placed her first stack, later again from the gift album on the home screen.
 - **Presents:** after every 3rd level a wrapped present wiggles in the win screen; she taps it, the lid flies off, and one of Anjo's messages appears, with a photo if there is one. All opened presents stay in the gift album.
 - **Photos:** added on her phone under Settings, Add photos. They are shrunk to 1400 px and stored only on that phone (IndexedDB). Present 1 shows photo 1, and so on. They never go into the code or onto the website.
-- **Texts:** edited in `src/gift.js`, then `python build.py`. The current texts are drafts. Note: texts in `gift.js` become part of the public website's code; photos do not.
+- **Texts:** edited in `src/gift.js`, then `python build.py`. The texts are Anjo's own (2026-12-24; only four commas and the quotation marks were set by Claude). Note: texts in `gift.js` become part of the public website's code; photos do not.
 
 ## Looks (`src/themes.js`)
 | Look | Background | Progress art on the home screen |
@@ -103,7 +123,7 @@ Tiles are drawn once per colour, size and style and then reused (`View.sprites`)
 Colours are ordered so the first three (used in levels 1-3) are the easiest to tell apart. The interface follows the phone's language (German or English) and can be switched in Settings.
 
 ## The app (PWA)
-- **Install on iPhone:** open the site in Safari, Share, Add to Home Screen. It then opens full screen from its own icon, edge to edge under the notch, with no browser bars.
+- **Install on iPhone:** open the site in Safari, Share, Add to Home Screen. Then add the photos inside the installed app: it does not share its storage with Safari. It then opens full screen from its own icon, edge to edge under the notch, with no browser bars.
 - **Hosting:** public repo `Anjo1111/hexa-bloom`, GitHub Pages from `main` /docs: https://anjo1111.github.io/hexa-bloom/
 - **Offline and updates:** `sw.js` caches the app on the first visit and serves it from the cache. Every build writes a new cache name, so a release is a new service worker; the app reloads into it the next time she is on the home screen.
 - **Saves:** progress, settings and the running level are saved after every move (localStorage), and the app asks the browser to keep its storage.
@@ -113,6 +133,16 @@ Colours are ordered so the first three (used in levels 1-3) are the easiest to t
 
 ## Making it a real App Store app later
 The same code can be wrapped with Capacitor (`npm i @capacitor/core @capacitor/cli @capacitor/ios`, `npx cap init`, `npx cap add ios`, web directory `docs`). `src/haptics.js` already uses the native Haptics plugin when it is present. Building needs a Mac (or a cloud Mac such as Codemagic or a GitHub macOS runner) and an Apple Developer account ($99 a year) to install it through TestFlight.
+
+## Tests run for v2.0.2 (2026-12-24)
+On the released build: `tests/test_fixes.py` in Chrome and WebKit 114/114, `test_app.py` 43/43, `test_rules.py` 16/16, and an installed 2.0 or 2.0.1 turning into 2.0.2 by itself in both engines (menu, middle of a level, greeting open; save and photos kept, start without internet) 36/36.
+
+On the build before Anjo's texts (same game code):
+- `test_drag.py` 0 misses, `playthrough.py` levels 1-100 won with the same 3 retries (76, 87, 95) and no errors, WebKit levels 1-20 won.
+- **Random play** in both engines (drags, second finger, lost touches, buttons, sheets, leaving the app, turning the phone, wins and full boards) against fixed rules (the screen shows the game, the save equals the game, every end has a sheet, no dead sheet, reload keeps the game): no rule broken. Three planted bugs were found by it, after it was sharpened: the first version missed a broken undo.
+- 26 damaged or odd saves: the app starts with each of them.
+- Every screen on 320x568, 320x693, 375x667 and 390x844, looked at one by one; the hand-over from Safari to the third present step by step.
+- **Not tested here:** a real iPhone.
 
 ## Tests run for v2.0.1 (2026-12-23)
 - **`tests/test_fixes.py`** in Chrome and in WebKit 26.6, the engine family of the iPhone: 54/54 checks. The same checks on v2.0: 8/27.

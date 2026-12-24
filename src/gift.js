@@ -1,26 +1,26 @@
 // ===== Personal content for the gift: Anjo edits this file, then runs build.py =====
 //
-// greeting*   shown once, the first time she opens the app (and later in the gift album)
+// greeting*   shown at every start until she places her first stack (and later in the gift album)
 // messages    one per gift; gift 1 opens after level `everyLevels`, gift 2 after twice that, ...
 //             {level} is replaced by the level she just finished.
 // Photos are NOT stored here (the website is public). Add them on her iPhone under
 // Settings -> Add photos; they stay on that phone and are shown in the gifts in order.
 //
-// DRAFT TEXTS: replace them with your own words before you give the app away.
+// The texts are Anjo's own (2026-12-24).
 
 const GIFT = {
   enabled: true,
   greetingTitle: 'Frohe Weihnachten, Mama!',
-  greetingText: 'Dieses kleine Spiel habe ich nur für dich gebaut. Es läuft ohne Internet, ohne Werbung und ohne Zeitdruck. Alle paar Level wartet ein kleines Geschenk auf dich.',
-  signature: 'Dein Anjo',
+  greetingText: 'Dieses Spiel ist eine Eigenkreation nur für dich! Im Gegensatz zu deinen anderen Spielen ohne Internet, Werbung oder Zeitdruck. Alle paar Level gibt es ein „Geschenk“ für dich.',
+  signature: 'Dein Anjo :)',
   everyLevels: 3,
   messages: [
-    'Danke für alles, was du für mich tust. Ich hab dich lieb!',
-    'Schon {level} Level geschafft. Du bist richtig gut darin!',
-    'Kleiner Tipp von mir: erst schauen, dann stapeln. 😉',
-    'Egal wo ich gerade bin, ich denke an dich.',
-    'Zeit für eine Pause? Ein Tee und noch ein Level. ☕',
-    'Frohe Weihnachten und ein wunderbares neues Jahr!',
+    'Frohe Weihnachten und ein paar entspannte Tage dir!',
+    'Es geht voran, 6 Level geschafft, jetzt wird es zunehmend schwieriger',
+    'Ich wünsche euch eine wunderschöne Reise über Silvester!',
+    'Ich bin echt froh, ein paar Wochen über Weihnachten bei euch zuhause zu sein, ich hab euch sehr vermisst und drück euch echt gerne',
+    'Du bist echt ein Profi in dem Spiel, viel Spaß noch!',
+    'Hab dich lieb, Mama, vielen Dank für alles, was du für mich tust, und deine immer verfügbare Unterstützung!',
   ],
 };
 

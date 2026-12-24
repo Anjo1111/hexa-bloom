@@ -10,6 +10,7 @@ Screenshots go to tests/out/. Run after `python build.py`:  python tests/test_ap
 import functools
 import http.server
 import json
+import re
 import sys
 import threading
 import time
@@ -19,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
+FIRST_MESSAGE = re.search(r"messages: \[\s*(['\"])(.*?)\1,", (ROOT / 'src' / 'gift.js').read_text(encoding='utf-8'), re.S).group(2)
 OUT = Path(__file__).resolve().parent / 'out'
 IPHONE_UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 '
              '(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1')
@@ -227,7 +229,7 @@ def main():
         page.screenshot(path=str(OUT / '09-gift-closed.png'))
         page.click('[data-action=open]')
         page.wait_for_timeout(1300)
-        check('the present shows the photo and the first message', page.evaluate("!!document.querySelector('.gift-photo') && document.querySelector('.gift-msg').textContent.includes('Danke')"))
+        check('the present shows the photo and the first message', page.evaluate("!!document.querySelector('.gift-photo')") and page.inner_text('.gift-msg') == FIRST_MESSAGE)
         page.screenshot(path=str(OUT / '10-gift-open.png'))
         page.click('[data-action=home]')
         page.wait_for_timeout(1800)

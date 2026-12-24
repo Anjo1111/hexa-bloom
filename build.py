@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / 'src'
-VERSION = '2.0.1'
+VERSION = '2.0.2'
 
 # Order matters only for code that runs at load time; everything else is functions.
 JS_ORDER = [
